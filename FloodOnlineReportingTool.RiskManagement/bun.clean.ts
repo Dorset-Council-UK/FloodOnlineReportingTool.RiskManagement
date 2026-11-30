@@ -10,11 +10,7 @@ export default async function clean() {
 
 	for (const directory of directories) {
 		if (await isDirectory(directory)) {
-			try {
-				await rm(directory, { recursive: true });
-			} catch (err) {
-				console.error(`Failed to remove ${directory}:`, err);
-			}
+			await rm(directory, { recursive: true, force: true });
 		}
 	}
 }
@@ -23,8 +19,11 @@ async function isDirectory(path: string): Promise<boolean> {
 	try {
 		const stats = await stat(path);
 		return stats.isDirectory();
-	} catch {
-		return false;
+	} catch (error) {
+		if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+			return false;
+		}
+		throw error;
 	}
 }
 

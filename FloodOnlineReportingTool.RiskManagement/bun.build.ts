@@ -18,14 +18,21 @@ async function build() {
 		buildScripts(),
 	]);
 
-	// check for any errors
-	results.forEach((result) => {
-		if (result.status === "rejected") {
-			console.error("Error during build:", result.reason);
-		}
-	});
+	const errors = results.flatMap((result) => result.status === "rejected" ? [result.reason] : []);
+	if (errors.length > 0) {
+		throw new AggregateError(errors, "Build failed");
+	}
 
 	console.log("✅ Build complete!");
+}
+
+function checkBuildResult(result: Bun.BuildOutput) {
+	for (const log of result.logs) {
+		console.error(log);
+	}
+	if (!result.success) {
+		throw new Error("Bun bundling failed");
+	}
 }
 
 async function copyDirectory(sourceDirectory: string, destinationDirectory: string) {
@@ -122,16 +129,32 @@ async function buildBlazorComponents() {
 
 	// Dynamically get all component typescript entry points
 	const glob = new Bun.Glob("./Components/**/*.razor.ts");
+	const components = new Map<string, string>();
 	for await (const file of glob.scan(".")) {
-		const jsName = basename(file, ".razor.ts");
-		const outdir = resolve("./wwwroot/js", file, "..");
-		await Bun.build({
+		const name = basename(file, ".razor.ts").toLowerCase();
+		const previous = components.get(name);
+		if (previous) {
+			throw new Error(`Components ${previous} and ${file} both produce ${name}.js`);
+		}
+		components.set(name, file);
+	}
+
+	for (const [name, file] of components) {
+		const result = await Bun.build({
 			entrypoints: [file],
-			outdir,
 			sourcemap: isDev ? "linked" : "none",
 			minify: true,
-			naming: `[dir]/${jsName}.[ext]`,
+			naming: `${name}.[ext]`,
 		});
+		checkBuildResult(result);
+
+		for (const output of result.outputs) {
+			const filename = basename(output.path);
+			const directory = filename === `${name}.css` || filename === `${name}.css.map`
+				? "./wwwroot/css/components"
+				: "./wwwroot/js/components";
+			await Bun.write(resolve(directory, filename), output);
+		}
 	}
 }
 
@@ -145,12 +168,13 @@ async function buildScripts() {
 
 	if (entryPoints.length > 0) {
 		console.log("📦 Building scripts...");
-		await Bun.build({
+		const result = await Bun.build({
 			entrypoints: entryPoints,
 			outdir: "./wwwroot/js",
 			sourcemap: isDev ? "linked" : "none",
 			minify: !isDev,
 		});
+		checkBuildResult(result);
 	}
 }
 
