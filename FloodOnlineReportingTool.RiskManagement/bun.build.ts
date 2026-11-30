@@ -61,8 +61,7 @@ async function copyFaviconsDirectory(sourceDirectory: string, destinationDirecto
 				const transformed = templateContent.replace(/__MANIFEST_PATH_BASE__/g, pathBase);
 				await Bun.write(to, transformed);
 			} else {
-                console.error("Error: PathBase not found in app settings, cannot transform site.webmanifest.template.json.");
-				await Bun.write(to, Bun.file(filePath));
+				throw new Error("PathBase not found in app settings; cannot generate site.webmanifest.");
 			}
 		} else {
 			const to = resolve(destinationDirectory, relativePath);
