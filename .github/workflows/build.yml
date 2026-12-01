@@ -17,13 +17,17 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      - uses: actions/setup-node@v4
+      - uses: oven-sh/setup-bun@v2
 
-      - run: npm ci
+      - name: bun install
+        run: bun install
         working-directory: ./FloodOnlineReportingTool.RiskManagement
+        shell: bash
 
-      - run: npm run build
+      - name: bun build
+        run: bun run build
         working-directory: ./FloodOnlineReportingTool.RiskManagement
+        shell: bash
 
       - run: dotnet restore
 
