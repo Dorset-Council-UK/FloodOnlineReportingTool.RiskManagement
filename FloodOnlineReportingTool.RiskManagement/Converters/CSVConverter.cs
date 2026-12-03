@@ -22,8 +22,11 @@ public static class CSVConverter
         // Write csv data to Memory Stream
         MemoryStream ms = new();
 
-        using var writer = new StreamWriter(ms, leaveOpen: true);        
-        using var csv = new CsvWriter(writer, CultureInfo.InvariantCulture);
+        using var writer = new StreamWriter(ms, leaveOpen: true);
+        using var csv = CsvWriter.Create(
+            writer,
+            CsvWriterOptions.Default with { FormatProvider = CultureInfo.InvariantCulture },
+            leaveOpen: true);
         CSVDataCreator.WriteToMemoryStream(objectToWriteToCSV, csv);
         writer.Flush();
         
