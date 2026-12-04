@@ -19,7 +19,7 @@ else
     <AuthorizeView Policy="@PolicyNames.Reader" Context="authContext">
         <Authorized>
             <EditForm EditContext="EditContext" OnSubmit="OnSubmit" FormName="CreateSearchOptions">
-                <FluentValidationValidator />
+                <FluentValidator />
                 <GdsErrorSummary />
 
                 @if (!_canEdit)

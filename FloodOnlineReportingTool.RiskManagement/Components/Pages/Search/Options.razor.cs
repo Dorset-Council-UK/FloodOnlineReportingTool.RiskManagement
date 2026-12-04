@@ -131,7 +131,7 @@ public partial class Options(
             return;
         }
 
-        if (EditContext.Validate())
+        if (await EditContext.ValidateAsync())
         {
             await OnValidSubmit();
         }

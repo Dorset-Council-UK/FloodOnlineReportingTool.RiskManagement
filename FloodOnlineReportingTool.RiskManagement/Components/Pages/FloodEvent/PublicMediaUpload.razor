@@ -29,7 +29,7 @@ else
     <p>You can upload up to @MaxNumFiles files, maximum of @MaxFileSizeMB MB per file.</p>
 
     <EditForm EditContext="_editContext" OnSubmit="OnSubmit" FormName="PublicMedia">
-        <FluentValidationValidator />
+        <FluentValidator />
         <GdsErrorSummary />
 
         <GdsSpinner Show="@(_isLoading || _isSubmitting)" ShowMessage="true" />

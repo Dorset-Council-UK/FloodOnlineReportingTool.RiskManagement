@@ -265,7 +265,7 @@ public partial class Estimates(
         navigationManager.NavigateTo($"{EventPages.View.Url}/{SearchReference}");
     }
 
-    private void BackToDetails()
+    private async Task BackToDetails()
     {
         Model.SearchReference = SearchReference ?? "";
         var estimateState = floodEventState.Estimates;
@@ -289,7 +289,7 @@ public partial class Estimates(
             floodEventState.SetEventDetails(eventDetails);
         }
 
-        if (EditContext.Validate())
+        if (await EditContext.ValidateAsync())
         {
             navigationManager.NavigateTo($"{EventPages.Details.Url}/{SearchReference}");
         }
