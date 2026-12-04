@@ -1,7 +1,11 @@
 import {AttributionControl, GeoJSONSource, GeoJSONSourceSpecification, MapLayerMouseEvent, Map as MapLibreMap, NavigationControl, Popup, setWorkerUrl} from 'maplibre-gl';
+import { TerraDraw, TerraDrawPolygonMode, TerraDrawRenderMode, TerraDrawSelectMode } from 'terra-draw';
+import type { GeoJSONStoreFeatures } from 'terra-draw';
+import { TerraDrawMapLibreGLAdapter } from 'terra-draw-maplibre-gl-adapter';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import './MiniMap.toolbar.css';
 import proj4 from 'proj4';
-import type { Feature, FeatureCollection, GeoJSON, Geometry, Point } from 'geojson';
+import type { Feature, FeatureCollection, GeoJSON, Geometry, Point, Polygon } from 'geojson';
 
 setWorkerUrl(new URL('js/workers/maplibre-gl-worker.mjs', document.baseURI).toString());
 
@@ -24,6 +28,11 @@ interface MapDataState {
     geometryQueued: boolean;
     markersQueued: boolean;
     clusterClickVersion: number;
+    editing: boolean;
+    dotNetRef?: DotNetObject;
+    draw?: TerraDraw;
+    syncingDraw: boolean;
+    drawControl?: HTMLElement;
 }
 
 const mapDataStates = new WeakMap<MapLibreMap, MapDataState>();
@@ -59,7 +68,7 @@ function markerLocationKey(longitude: number, latitude: number): string {
 }
 
 interface DotNetObject {
-    invokeMethodAsync(methodName: string): Promise<void>;
+    invokeMethodAsync(methodName: string, ...args: unknown[]): Promise<void>;
 }
 
 const activePopups = new Map<string, Popup>();
@@ -82,7 +91,9 @@ export function initMiniMap(
     attribution: string,
     defaultBounds: [number, number, number, number],
     wmsLayers: WmsLayerConfig[],
-    useClustering = true
+    useClustering = true,
+    editing = false,
+    dotNetRef?: DotNetObject
 ): void {
     const styleUrl = `https://api.os.uk/maps/vector/v1/vts/resources/styles?key=${encodeURIComponent(apiKey)}&srs=3857`;
 
@@ -106,17 +117,62 @@ export function initMiniMap(
         },
     });
 
-    mapDataStates.set(map, {
+    const state: MapDataState = {
         useClustering, geoJson: null, markersJson: null, zoomToGeometry: true,
         geometryQueued: false, markersQueued: false,
-        clusterClickVersion: 0,
-    });
+        clusterClickVersion: 0, editing, dotNetRef, syncingDraw: false,
+    };
+    mapDataStates.set(map, state);
 
     map.addControl(
         new AttributionControl({ customAttribution: attribution, compact: true })
     );
 
     map.addControl(new NavigationControl({ showCompass: false }), 'top-right');
+
+    if (editing) {
+        const draw = new TerraDraw({
+            adapter: new TerraDrawMapLibreGLAdapter({ map }),
+            modes: [
+                new TerraDrawPolygonMode({
+                    pointerDistance: 12,
+                }),
+                new TerraDrawSelectMode({
+                    flags: {
+                        polygon: {
+                            feature: {
+                                draggable: true,
+                                coordinates: {
+                                    midpoints: { draggable: true },
+                                    draggable: true,
+                                    deletable: true,
+                                },
+                            },
+                        },
+                    },
+                }),
+                new TerraDrawRenderMode({ modeName: 'render', styles: {} }),
+            ],
+        });
+        state.draw = draw;
+        state.drawControl = createDrawControl(map, draw);
+        map.addControl({
+            onAdd: () => state.drawControl!,
+            onRemove: () => state.drawControl?.remove(),
+        }, 'top-left');
+        draw.on('finish', () => emitDrawGeometry(map));
+        draw.on('change', (_ids, type) => {
+            if (type === 'delete') {
+                emitDrawGeometry(map);
+            }
+        });
+        map.once('load', () => {
+            draw.start();
+            draw.setMode('render');
+            setMapInteractionMode(map, 'view');
+            syncDrawFeatures(map, state.geoJson);
+        });
+    }
 
     map.once('style.load', () => {
         if (mapInstances.get(containerId) !== map) return;
@@ -179,6 +235,32 @@ export function updateGeometry(
  * @param containerId   The id of the map container element.
  * @param markersJson   A JSON array of MarkerData objects, or null to remove any existing markers.
  */
+export function importGeoJson(containerId: string, geoJson: string): void {
+    const map = mapInstances.get(containerId);
+    const state = map ? mapDataStates.get(map) : undefined;
+    const draw = state?.draw;
+    if (!map || !state || !draw || !state.editing) return;
+
+    try {
+        const parsed = JSON.parse(geoJson) as GeoJSON;
+        const incoming = extractPolygonFeatures(parsed);
+        if (incoming.length === 0) {
+            throw new Error('The GeoJSON document does not contain a Polygon or MultiPolygon.');
+        }
+
+        state.syncingDraw = true;
+        addDrawFeatures(draw, incoming);
+        state.syncingDraw = false;
+        emitDrawGeometry(map);
+    } catch (error) {
+        state.syncingDraw = false;
+        void state.dotNetRef?.invokeMethodAsync(
+            'OnMapGeometryError',
+            error instanceof Error ? error.message : 'The GeoJSON document is invalid.'
+        );
+    }
+}
+
 export function updateMarkers(
     containerId: string,
     markersJson: string | null
@@ -294,7 +376,12 @@ export function destroyMap(containerId: string): void {
 // ---------------------------------------------------------------------------
 
 function bngToWgs84(easting: number, northing: number): [number, number] {
-    return proj4(BNG_PROJ4, WGS84_PROJ4, [easting, northing]) as [number, number];
+    const [longitude, latitude] = proj4(BNG_PROJ4, WGS84_PROJ4, [easting, northing]) as [number, number];
+    return [roundWgs84Coordinate(longitude), roundWgs84Coordinate(latitude)];
+}
+
+function roundWgs84Coordinate(value: number): number {
+    return Number(value.toFixed(9));
 }
 
 function bngBoundsToWgs84(bounds: [number, number, number, number]): [number, number, number, number] {
@@ -410,7 +497,20 @@ function applyGeometry(
     geoJson: string | null,
     zoomToBounds: boolean
 ): void {
+    const state = mapDataStates.get(map)!;
     removeGeometryLayers(map);
+
+    if (state.editing) {
+        syncDrawFeatures(map, geoJson);
+        if (zoomToBounds && geoJson) {
+            try {
+                fitToGeometry(map, reprojectGeoJsonToWgs84(JSON.parse(geoJson)));
+            } catch {
+                // The normal geometry path below reports invalid data through its existing warning.
+            }
+        }
+        return;
+    }
 
     if (!geoJson) {
         return;
@@ -482,6 +582,184 @@ function applyGeometry(
     if (zoomToBounds) {
         fitToGeometry(map, wgs84Data);
     }
+}
+
+function syncDrawFeatures(map: MapLibreMap, geoJson: string | null): void {
+    const state = mapDataStates.get(map);
+    const draw = state?.draw;
+    if (!state || !draw) return;
+
+    let features: GeoJSONStoreFeatures[] = [];
+    if (geoJson) {
+        try {
+            features = extractPolygonFeatures(reprojectGeoJsonToWgs84(JSON.parse(geoJson)) as GeoJSON);
+        } catch {
+            void state.dotNetRef?.invokeMethodAsync('OnMapGeometryError', 'The existing geometry is invalid.');
+        }
+    }
+
+    state.syncingDraw = true;
+    draw.clear();
+    if (features.length > 0) {
+        try {
+            addDrawFeatures(draw, features);
+        } catch (error) {
+            void state.dotNetRef?.invokeMethodAsync(
+                'OnMapGeometryError',
+                error instanceof Error ? error.message : 'The existing geometry could not be displayed.'
+            );
+        }
+    }
+    state.syncingDraw = false;
+}
+
+function emitDrawGeometry(map: MapLibreMap): void {
+    const state = mapDataStates.get(map);
+    if (!state || state.syncingDraw || !state.dotNetRef || !state.draw) return;
+
+    const features = state.draw.getSnapshot()
+        .filter(feature => feature.geometry?.type === 'Polygon');
+    const bng = reprojectGeoJsonToBng({ type: 'FeatureCollection', features } as FeatureCollection);
+    void state.dotNetRef.invokeMethodAsync('OnMapGeometryChanged', JSON.stringify(bng));
+}
+
+function createDrawControl(map: MapLibreMap, draw: TerraDraw): HTMLElement {
+    const container = document.createElement('div');
+    container.className = 'maplibregl-ctrl maplibregl-ctrl-group mini-map-draw-control';
+
+    const addButton = (label: string, title: string, action: () => void, iconPath: string): void => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.title = title;
+        button.setAttribute('aria-label', label);
+        button.className = 'mini-map-toolbar-button';
+
+        const icon = document.createElement('img');
+        icon.src = new URL(iconPath, document.baseURI).toString();
+        icon.alt = '';
+        icon.setAttribute('aria-hidden', 'true');
+        button.appendChild(icon);
+
+        button.addEventListener('click', () => {
+            action();
+            if (document.activeElement instanceof HTMLElement) {
+                document.activeElement.blur();
+            }
+        });
+        container.appendChild(button);
+    };
+
+    addButton('Draw', 'Draw polygon', () => {
+        draw.start();
+        draw.setMode('polygon');
+        setMapInteractionMode(map, 'draw');
+    }, 'images/polygon.svg');
+    addButton('Edit', 'Edit polygons', () => {
+        draw.start();
+        draw.setMode('select');
+        setMapInteractionMode(map, 'edit');
+    }, 'images/edit.svg');
+    addButton('Clear', 'Clear all polygons', () => {
+        draw.clear();
+        draw.setMode('render');
+        setMapInteractionMode(map, 'view');
+    }, 'images/delete.svg');
+
+    return container;
+}
+
+type MapInteractionMode = 'draw' | 'edit' | 'view';
+
+function setMapInteractionMode(map: MapLibreMap, mode: MapInteractionMode): void {
+    if (mode === 'draw') {
+        // Double-click finishes a polygon; prevent MapLibre from zooming at the same time.
+        map.doubleClickZoom.disable();
+        map.getCanvas().style.cursor = 'crosshair';
+    } else {
+        map.doubleClickZoom.enable();
+        map.getCanvas().style.cursor = '';
+    }
+
+    map.boxZoom.enable();
+    map.scrollZoom.enable();
+    map.dragPan.enable();
+    map.dragRotate.disable();
+}
+
+function addDrawFeatures(draw: TerraDraw, features: GeoJSONStoreFeatures[]): void {
+    const invalid = draw.addFeatures(features).find(result => !result.valid);
+    if (invalid) {
+        throw new Error(`The polygon could not be displayed${invalid.reason ? `: ${invalid.reason}` : '.'}`);
+    }
+}
+
+function extractPolygonFeatures(data: GeoJSON): GeoJSONStoreFeatures[] {
+    const inputFeatures: Feature[] = data.type === 'FeatureCollection'
+        ? data.features
+        : data.type === 'Feature'
+            ? [data]
+            : [{ type: 'Feature', properties: {}, geometry: data }];
+    const polygons: GeoJSONStoreFeatures<Polygon>[] = [];
+
+    for (const feature of inputFeatures) {
+        const geometry = feature.geometry;
+        if (!geometry) continue;
+        if (geometry.type === 'Polygon') {
+            polygons.push({
+                ...feature,
+                properties: { ...(feature.properties ?? {}), mode: 'polygon' },
+                geometry: {
+                    ...geometry,
+                    coordinates: roundPolygonCoordinates(geometry.coordinates),
+                },
+            } as GeoJSONStoreFeatures<Polygon>);
+        } else if (geometry.type === 'MultiPolygon') {
+            for (const coordinates of geometry.coordinates) {
+                polygons.push({
+                    type: 'Feature',
+                    properties: { ...(feature.properties ?? {}), mode: 'polygon' },
+                    geometry: { type: 'Polygon', coordinates: roundPolygonCoordinates(coordinates) },
+                } as GeoJSONStoreFeatures<Polygon>);
+            }
+        } else {
+            throw new Error('Only Polygon and MultiPolygon geometries are supported.');
+        }
+    }
+
+    return polygons;
+}
+
+function roundPolygonCoordinates(coordinates: Polygon['coordinates']): Polygon['coordinates'] {
+    return coordinates.map(ring => ring.map(coordinate => [
+        roundWgs84Coordinate(coordinate[0]),
+        roundWgs84Coordinate(coordinate[1]),
+        ...coordinate.slice(2),
+    ]));
+}
+
+function reprojectGeoJsonToBng(data: GeoJSON): GeoJSON {
+    const reproject = (geometry: Geometry): Geometry => {
+        if (geometry.type === 'GeometryCollection') {
+            return { ...geometry, geometries: geometry.geometries.map(reproject) };
+        }
+        return { ...geometry, coordinates: reprojectCoordinatesToBng(geometry.coordinates) } as Geometry;
+    };
+    if (data.type === 'FeatureCollection') {
+        return { ...data, features: data.features.map(feature => ({ ...feature, geometry: feature.geometry ? reproject(feature.geometry) : null })) } as unknown as GeoJSON;
+    }
+    if (data.type === 'Feature') {
+        return { ...data, geometry: data.geometry ? reproject(data.geometry) : null } as unknown as GeoJSON;
+    }
+    return reproject(data);
+}
+
+function reprojectCoordinatesToBng(coords: unknown): unknown {
+    if (!Array.isArray(coords)) return coords;
+    if (typeof coords[0] === 'number' && typeof coords[1] === 'number') {
+        const [easting, northing] = proj4(WGS84_PROJ4, BNG_PROJ4, [coords[0], coords[1]]) as [number, number];
+        return coords.length > 2 ? [easting, northing, ...coords.slice(2)] : [easting, northing];
+    }
+    return (coords as unknown[]).map(reprojectCoordinatesToBng);
 }
 
 function removeGeometryLayers(map: MapLibreMap): void {
