@@ -2,6 +2,7 @@
 @page "/search/options-map"
 @using FloodOnlineReportingTool.RiskManagement.Authorization
 @using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Components.Forms
 
 <PageTitle>@Title</PageTitle>
 
@@ -83,6 +84,19 @@ else
                                 </GdsFormGroup>
                             }
 
+                            <GdsHeading Level="2" Size="GdsSize.Medium">Upload a polygon</GdsHeading>
+                            <GdsFormGroup>
+                                <GdsLabel Text="Upload GeoJSON" />
+                                @if (_canEdit)
+                                {
+                                    <GdsFileInput Id="GeometryUpload" IsBusy="_isUploadingGeometry" OnFilesSubmitted="OnGeoJsonSelected" />
+                                }
+                                @if (!string.IsNullOrEmpty(_geometryErrorMessage))
+                                {
+                                    <p class="govuk-error-message">@_geometryErrorMessage</p>
+                                }
+                            </GdsFormGroup>
+
                         </EditForm>
                         @*
                         <EditForm EditContext="digitisingContext" FormName="DigitisingForm">
@@ -101,8 +115,9 @@ else
 
                     <GdsGridColumn Width="GdsGridColumnWidth.TwoThirdsFromDesktop">
                         <div style="height:400px" class="govuk-!-margin-bottom-2">
-                            <MiniMap Geometry="Model.ByPolygon"></MiniMap>
+                            <MiniMap @ref="_miniMap" Geometry="Model.ByPolygon" EnableEditing="_canEdit" OnGeometryChanged="OnMapGeometryChanged" OnGeometryError="OnMapGeometryError"></MiniMap>
                         </div>
+
                         @if (Model.ByPolygon != null)
                         {
                             <GdsButton AdditionalCssClasses="govuk-button--secondary" IsSubmit="false" PreventDoubleClick OnClick="@ResetGeom" Text="Reset Search Geometry" disabled="@(!_canEdit)" />
