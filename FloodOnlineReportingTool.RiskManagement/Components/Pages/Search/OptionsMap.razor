@@ -30,7 +30,7 @@ else
                 <GdsGridRow>
                     <GdsGridColumn Width="GdsGridColumnWidth.OneThirdFromDesktop">
                         <EditForm EditContext="regionContext" OnSubmit="OnSearch" FormName="RegionForm">
-                            <FluentValidationValidator />
+                            <FluentValidator />
                             <GdsErrorSummary />
 
                             <GdsHeading Level="2" Size="GdsSize.Medium">Add by region</GdsHeading>
@@ -86,7 +86,7 @@ else
                         </EditForm>
                         @*
                         <EditForm EditContext="digitisingContext" FormName="DigitisingForm">
-                            <FluentValidationValidator />
+                            <FluentValidator />
                             <GdsErrorSummary />
                             <h2>Add by location</h2>
                             <GdsFormGroup For="() => Model.Buffer">
@@ -112,7 +112,6 @@ else
             </div>
 
             <EditForm EditContext="EditContext" FormName="CreateSearchOptions">
-                <FluentValidationValidator />
                 <GdsErrorSummary />
 
                 <GdsGridRow>

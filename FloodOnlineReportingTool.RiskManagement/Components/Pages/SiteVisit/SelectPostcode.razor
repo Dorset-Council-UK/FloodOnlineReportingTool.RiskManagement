@@ -9,7 +9,6 @@
 <AuthorizeView Policy="@PolicyNames.Writer" Context="authContext">
     <Authorized>
         <EditForm EditContext="_editContext" OnSubmit="OnSubmit" FormName="CreateFloodReport">
-            <FluentValidationValidator />
             <GdsErrorSummary />
 
             <GdsSpinner Show="_isLoading" ShowMessage="true" />

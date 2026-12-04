@@ -384,7 +384,12 @@ public partial class Details(
 
     private async Task GoToEstimates()
     {
-        if (EditContext is null || !EditContext.Validate() || string.IsNullOrWhiteSpace(SearchReference))
+        if (EditContext is null || string.IsNullOrWhiteSpace(SearchReference))
+        {
+            return;
+        }
+
+        if (!await EditContext.ValidateAsync())
         {
             return;
         }
@@ -434,7 +439,12 @@ public partial class Details(
     }
     private async Task GoToUpload()
     {
-        if (EditContext is null || !EditContext.Validate() || string.IsNullOrWhiteSpace(SearchReference))
+        if (EditContext is null || string.IsNullOrWhiteSpace(SearchReference))
+        {
+            return;
+        }
+
+        if (!await EditContext.ValidateAsync())
         {
             return;
         }

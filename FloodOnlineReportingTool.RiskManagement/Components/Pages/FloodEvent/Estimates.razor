@@ -15,7 +15,7 @@
 <AuthorizeView Context="authContext">
     <Authorized>
         <EditForm EditContext="EditContext" OnValidSubmit="OnValidSubmit" FormName="CreateEventForm">
-            <FluentValidationValidator />
+            <FluentValidator @key="EditContext" />
             <GdsErrorSummary />
             <GdsSpinner Show="_isLoading" ShowMessage="true" />
             <GdsInsetText>
