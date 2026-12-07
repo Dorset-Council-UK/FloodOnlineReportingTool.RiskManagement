@@ -44,9 +44,16 @@
                             {
                                 <GdsButton IsSubmit="false" PreventDoubleClick AdditionalCssClasses="govuk-button--secondary" Text="Acknowledge Report" OnClick="@AcknowledgeAsync" />
                             }
-                            <GdsButton IsSubmit="false" Text="Action 2" AdditionalCssClasses="govuk-button--secondary" />
-                            <GdsButton IsSubmit="false" Text="Action 3" AdditionalCssClasses="govuk-button--secondary" />
-                            <GdsButton IsSubmit="false" Text="Action 4" AdditionalCssClasses="govuk-button--secondary" />
+                            @if (allowTriggerInvestigation)
+                            {
+                                <GdsButton IsSubmit="false" PreventDoubleClick AdditionalCssClasses="govuk-button--secondary" Text="Trigger Investigation" OnClick="@TriggerInvestigation" />
+                            }
+                            @if (runningTriggerInvestigation)
+                            {
+                                <p class="govuk-tag--yellow govuk-body-l">
+                                    Triggering investigation...
+                                </p>
+                            }
                         </EditForm>
                     </div>
 

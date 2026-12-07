@@ -1,3 +1,4 @@
+using FloodOnlineReportingTool.Contracts.Shared;
 using FloodOnlineReportingTool.Database.Repositories;
 using FloodOnlineReportingTool.RiskManagement.Converters;
 using FloodOnlineReportingTool.RiskManagement.Extensions;
@@ -96,6 +97,8 @@ public partial class Details(
                 var reportStatuses = await commonRepository.GetReportStatuses(_cts.Token);
                 ReportStatus = reportStatuses.Where(rs => rs.Id == ViewModel.RecordStatusId).Select(rs => rs.Text).FirstOrDefault() ?? string.Empty;
 
+                allowTriggerInvestigation = reportStatuses.Any(rs => rs.Id.Equals(RecordStatusIds.New) || rs.Id.Equals(RecordStatusIds.Viewed));
+
                 AcknowledgeAction = await actionLogRepository.GetAcknowledgeActionByReport(ViewModel.Reference, _cts.Token);
                 logger.LogInformation("Flood report details loaded successfully for reference");
             }
@@ -170,6 +173,27 @@ public partial class Details(
 
         AcknowledgeAction = await actionLogRepository.GetAcknowledgeActionByReport(ViewModel!.Reference, _cts.Token);
     }
+
+
+    private bool allowTriggerInvestigation = false;
+    private bool runningTriggerInvestigation = false;
+
+    private async Task TriggerInvestigation()
+    {
+        runningTriggerInvestigation = true;
+        allowTriggerInvestigation = false;
+
+        //Just put this in to test the UI changing bit.
+        await Task.Delay(2000);
+
+        //TODO:
+        // - Send message to service bus
+        // - Wait for reply?
+        // - Update UI appropriately.
+
+        runningTriggerInvestigation = false;
+    }
+
 
     private async Task PrintPageAsync()
     {
