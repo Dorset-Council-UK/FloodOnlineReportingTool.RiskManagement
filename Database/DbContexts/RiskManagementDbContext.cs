@@ -5,6 +5,7 @@ using FloodOnlineReportingTool.Database.Models.Lookups;
 using FloodOnlineReportingTool.Database.Models.Media;
 using FloodOnlineReportingTool.Database.Models.Messaging;
 using FloodOnlineReportingTool.Database.Models.SavedSearches;
+using FloodOnlineReportingTool.Database.Models.Users;
 using Microsoft.EntityFrameworkCore;
 
 namespace FloodOnlineReportingTool.Database.DbContexts;
@@ -26,6 +27,9 @@ public class RiskManagementDbContext(DbContextOptions<RiskManagementDbContext> o
     public DbSet<ReportStatus> ReportStatuses { get; set; }
     public DbSet<DownstreamApiLayer> DownstreamApiLayers { get; set; }
     public DbSet<MediaItem> MediaItems { get; set; }
+
+    public DbSet<Team> Teams { get; set; }
+    public DbSet<UserTeam> UserTeams { get; set; }
 
     public virtual DbSet<FailedImport> FailedImports { get; set; }
 
