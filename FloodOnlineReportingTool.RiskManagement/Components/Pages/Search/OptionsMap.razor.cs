@@ -37,7 +37,6 @@ public partial class OptionsMap(
 
     private EditContext EditContext = default!;
     private EditContext regionContext = default!;
-    private EditContext digitisingContext = default!;
     private readonly CancellationTokenSource _cts = new();
     private bool _isLoading = true;
     private bool _canEdit;
@@ -71,7 +70,6 @@ public partial class OptionsMap(
 
         // Reuse the same EditContext instance for all sections to keep validation state consistent
         regionContext = EditContext;
-        digitisingContext = EditContext;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -151,7 +149,6 @@ public partial class OptionsMap(
             _regionSearchErrorMessage = "Please enter at least 3 characters to search";
             _parishResults = [];
             _wardResults = [];
-            StateHasChanged();
             return;
         }
 
@@ -232,7 +229,7 @@ public partial class OptionsMap(
 
         if (geometry is Polygon polygon)
         {
-            geometry = new MultiPolygon(new Polygon[] { polygon });
+            geometry = new MultiPolygon([polygon]);
         }
 
         if (geometry is MultiPolygon multiPolygon)
@@ -267,7 +264,7 @@ public partial class OptionsMap(
             {
                 MultiPolygon mp => mp,
                 Polygon p => new MultiPolygon([p]),
-                _ => null
+                _ => null,
             };
 
             if (result is null)
@@ -361,7 +358,7 @@ public partial class OptionsMap(
 
     private static readonly JsonSerializerOptions GeoJsonSerializerOptions = new()
     {
-        Converters = { new GeoJsonConverterFactory() }
+        Converters = { new GeoJsonConverterFactory() },
     };
 
     private static IEnumerable<Geometry> ReadPolygonGeometries(string geoJson)
@@ -405,7 +402,7 @@ public partial class OptionsMap(
         {
             Polygon polygon => new MultiPolygon([polygon]),
             MultiPolygon multiPolygon => multiPolygon,
-            GeometryCollection collection => new MultiPolygon(collection.Geometries.OfType<Polygon>().ToArray()),
+            GeometryCollection collection => new MultiPolygon([.. collection.Geometries.OfType<Polygon>()]),
             _ => throw new FormatException("The dissolved geometry is not polygonal."),
         };
 
@@ -417,7 +414,6 @@ public partial class OptionsMap(
     {
         Model.ByPolygon = null;
         _geometryErrorMessage = string.Empty;
-        StateHasChanged();
     }
 
 }

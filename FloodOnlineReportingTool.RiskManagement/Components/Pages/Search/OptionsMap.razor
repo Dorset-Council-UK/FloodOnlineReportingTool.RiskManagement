@@ -2,7 +2,6 @@
 @page "/search/options-map"
 @using FloodOnlineReportingTool.RiskManagement.Authorization
 @using Microsoft.AspNetCore.Components.Authorization
-@using Microsoft.AspNetCore.Components.Forms
 
 <PageTitle>@Title</PageTitle>
 
@@ -98,19 +97,6 @@ else
                             </GdsFormGroup>
 
                         </EditForm>
-                        @*
-                        <EditForm EditContext="digitisingContext" FormName="DigitisingForm">
-                            <FluentValidator />
-                            <GdsErrorSummary />
-                            <h2>Add by location</h2>
-                            <GdsFormGroup For="() => Model.Buffer">
-                                <GdsLabel Text="Search radius (m)" />
-                                <GdsHint>If you enter a value, a circle with this radius will be drawn around where you click on the map.</GdsHint>
-                                <GdsErrorMessage />
-                                <GdsInputNumber @bind-Value="Model.BufferText" @bind-NumberValue="Model.Buffer" class="govuk-input govuk-input--width-4" />
-                            </GdsFormGroup>
-                        </EditForm>
-                        *@
                     </GdsGridColumn>
 
                     <GdsGridColumn Width="GdsGridColumnWidth.TwoThirdsFromDesktop">
