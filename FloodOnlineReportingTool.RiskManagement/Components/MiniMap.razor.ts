@@ -613,14 +613,33 @@ function syncDrawFeatures(map: MapLibreMap, geoJson: string | null): void {
     state.syncingDraw = false;
 }
 
-function emitDrawGeometry(map: MapLibreMap): void {
+async function emitDrawGeometry(map: MapLibreMap): Promise<void> {
     const state = mapDataStates.get(map);
     if (!state || state.syncingDraw || !state.dotNetRef || !state.draw) return;
 
-    const features = state.draw.getSnapshot()
-        .filter(feature => feature.geometry?.type === 'Polygon');
-    const bng = reprojectGeoJsonToBng({ type: 'FeatureCollection', features } as FeatureCollection);
-    void state.dotNetRef.invokeMethodAsync('OnMapGeometryChanged', JSON.stringify(bng));
+    let streamReference: DotNet.JSStreamReference | undefined;
+    try {
+        const features = state.draw.getSnapshot()
+            .filter(feature => feature.geometry?.type === 'Polygon');
+        const bng = reprojectGeoJsonToBng({ type: 'FeatureCollection', features } as FeatureCollection);
+        const blob = new Blob([JSON.stringify(bng)], { type: 'application/geo+json' });
+        streamReference = DotNet.createJSStreamReference(blob);
+        await state.dotNetRef.invokeMethodAsync('OnMapGeometryChanged', streamReference);
+    } catch (error) {
+        console.error('Unable to transfer the map geometry.', error);
+        try {
+            await state.dotNetRef.invokeMethodAsync(
+                'OnMapGeometryError',
+                'The map geometry could not be transferred. Please try again.'
+            );
+        } catch (reportError) {
+            console.error('Unable to report the map geometry transfer error.', reportError);
+        }
+    } finally {
+        if (streamReference) {
+            DotNet.disposeJSObjectReference(streamReference);
+        }
+    }
 }
 
 function createDrawControl(map: MapLibreMap, draw: TerraDraw): HTMLElement {

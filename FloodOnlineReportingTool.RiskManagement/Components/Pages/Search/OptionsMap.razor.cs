@@ -335,7 +335,7 @@ public partial class OptionsMap(
 
         try
         {
-            await using var stream = file.OpenReadStream(10 * 1024 * 1024, _cts.Token);
+            await using var stream = file.OpenReadStream(5 * 1024 * 1024, _cts.Token);
             using var reader = new StreamReader(stream);
             await _miniMap.ImportGeoJsonAsync(await reader.ReadToEndAsync(_cts.Token));
         }

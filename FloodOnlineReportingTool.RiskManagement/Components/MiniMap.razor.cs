@@ -16,10 +16,15 @@ namespace FloodOnlineReportingTool.RiskManagement.Components;
 /// </summary>
 public partial class MiniMap : IAsyncDisposable
 {
+    private const long MaxGeometrySnapshotSize = 20 * 1024 * 1024;
+
     private static readonly JsonSerializerOptions GeoJsonSerializerOptions = new()
     {
         Converters = { new GeoJsonConverterFactory() }
     };
+
+    [Inject]
+    private ILogger<MiniMap> Logger { get; set; } = default!;
 
     [Inject]
     private IJSRuntime JS { get; set; } = default!;
@@ -104,6 +109,8 @@ public partial class MiniMap : IAsyncDisposable
     private bool _lastUseClustering;
     private bool _skipNextEditingGeometrySync;
     private string? _lastParameterGeoJson;
+    private readonly CancellationTokenSource _cts = new();
+    private long _geometryChangeVersion;
 
     /// <inheritdoc />
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -239,11 +246,49 @@ public partial class MiniMap : IAsyncDisposable
     }
 
     /// <summary>
-    /// Receives the current edited geometry from JavaScript.
+    /// Receives the current edited geometry as a stream bounded to 20 MiB.
+    /// JavaScript owns the stream reference and releases it after this invocation completes.
     /// </summary>
     [JSInvokable]
-    public async Task OnMapGeometryChanged(string geoJson)
+    public async Task OnMapGeometryChanged(IJSStreamReference geometryStream)
     {
+        var version = ++_geometryChangeVersion;
+        var cancellationToken = _cts.Token;
+        string geoJson;
+        try
+        {
+            if (geometryStream.Length > MaxGeometrySnapshotSize)
+            {
+                Logger.LogWarning("The map geometry snapshot exceeds the {MaxSize} byte limit: {Size} bytes.",
+                    MaxGeometrySnapshotSize, geometryStream.Length);
+                await OnGeometryError.InvokeAsync("The combined map geometry exceeds 20 MiB. Please remove or simplify polygons.");
+                return;
+            }
+
+            await using var stream = await geometryStream.OpenReadStreamAsync(MaxGeometrySnapshotSize, cancellationToken);
+            using var reader = new StreamReader(stream);
+            geoJson = await reader.ReadToEndAsync(cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            Logger.LogDebug("The map geometry transfer was cancelled because the component was disposed.");
+            return;
+        }
+        catch (Exception ex) when (ex is IOException or JSException)
+        {
+            Logger.LogWarning(ex, "Unable to read the map geometry stream.");
+            if (version == _geometryChangeVersion && !cancellationToken.IsCancellationRequested)
+            {
+                await OnGeometryError.InvokeAsync("The map geometry could not be read. Please try again.");
+            }
+            return;
+        }
+
+        if (version != _geometryChangeVersion || cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+
         _skipNextEditingGeometrySync = EnableEditing;
         await OnGeometryChanged.InvokeAsync(geoJson);
     }
@@ -291,6 +336,9 @@ public partial class MiniMap : IAsyncDisposable
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
+        await _cts.CancelAsync();
+        _cts.Dispose();
+
         if (_jsModule is not null)
         {
             try
