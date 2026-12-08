@@ -686,8 +686,9 @@ function addDrawFeatures(draw: TerraDraw, features: GeoJSONStoreFeatures[]): voi
     const invalid = draw.addFeatures(features).find(result => !result.valid);
     if (invalid) {
         const addedIds = draw.getSnapshot()
-            .filter(feature => !existingIds.has(feature.id))
-            .map(feature => feature.id);
+          .filter(feature => !existingIds.has(feature.id))
+          .map(feature => feature.id)
+          .filter(id => id !== undefined);
         if (addedIds.length > 0) {
             draw.removeFeatures(addedIds);
         }
