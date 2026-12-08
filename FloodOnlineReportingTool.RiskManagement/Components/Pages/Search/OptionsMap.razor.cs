@@ -317,10 +317,9 @@ public partial class OptionsMap(
         EditContext.NotifyValidationStateChanged();
     }
 
-    private Task OnMapGeometryError(string message)
+    private void OnMapGeometryError(string message)
     {
         UpdateGeometryValidation(message);
-        return InvokeAsync(StateHasChanged);
     }
 
     private async Task OnGeoJsonSelected(IReadOnlyList<IBrowserFile>? files)
