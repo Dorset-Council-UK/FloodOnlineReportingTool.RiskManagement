@@ -8,6 +8,8 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Forms;
 using NetTopologySuite.Geometries;
+using NetTopologySuite.IO.Converters;
+using System.Text.Json;
 
 namespace FloodOnlineReportingTool.RiskManagement.Components.Pages.Search;
 
@@ -35,7 +37,6 @@ public partial class OptionsMap(
 
     private EditContext EditContext = default!;
     private EditContext regionContext = default!;
-    private EditContext digitisingContext = default!;
     private readonly CancellationTokenSource _cts = new();
     private bool _isLoading = true;
     private bool _canEdit;
@@ -47,8 +48,11 @@ public partial class OptionsMap(
     private IReadOnlyCollection<string> _wardResults = [];
     private string _selectedWard = string.Empty;
     private string _regionSearchErrorMessage = string.Empty;
+    private const string GeometryUploadId = "GeometryUpload";
+    private bool _isUploadingGeometry;
     private CancellationTokenSource? _searchCts;
     private ValidationMessageStore _messageStore = default!;
+    private MiniMap? _miniMap;
 
     private Guid _wardSelectKey = Guid.NewGuid();
     private Guid _parishSelectKey = Guid.NewGuid();
@@ -66,7 +70,6 @@ public partial class OptionsMap(
 
         // Reuse the same EditContext instance for all sections to keep validation state consistent
         regionContext = EditContext;
-        digitisingContext = EditContext;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -129,7 +132,8 @@ public partial class OptionsMap(
 
     private async Task OnSearch()
     {
-        _messageStore.Clear();
+        _messageStore.Clear(EditContext.Field(nameof(Model.SearchReference)));
+        EditContext.NotifyValidationStateChanged();
 
         if (!_canEdit)
         {
@@ -146,7 +150,6 @@ public partial class OptionsMap(
             _regionSearchErrorMessage = "Please enter at least 3 characters to search";
             _parishResults = [];
             _wardResults = [];
-            StateHasChanged();
             return;
         }
 
@@ -227,7 +230,7 @@ public partial class OptionsMap(
 
         if (geometry is Polygon polygon)
         {
-            geometry = new MultiPolygon(new Polygon[] { polygon });
+            geometry = new MultiPolygon([polygon]);
         }
 
         if (geometry is MultiPolygon multiPolygon)
@@ -262,7 +265,7 @@ public partial class OptionsMap(
             {
                 MultiPolygon mp => mp,
                 Polygon p => new MultiPolygon([p]),
-                _ => null
+                _ => null,
             };
 
             if (result is null)
@@ -276,10 +279,152 @@ public partial class OptionsMap(
         return result;
     }
 
+    private async Task OnMapGeometryChanged(string geoJson)
+    {
+        UpdateGeometryValidation();
+
+        try
+        {
+            var geometries = ReadPolygonGeometries(geoJson).ToList();
+            if (geometries.Count == 0)
+            {
+                Model.ByPolygon = null;
+            }
+            else
+            {
+                var merged = geometries.Skip(1).Aggregate<Geometry, Geometry>(geometries[0], (current, next) => current.Union(next));
+                Model.ByPolygon = ToMultiPolygon(merged);
+            }
+
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "The map returned invalid polygon GeoJSON.");
+            UpdateGeometryValidation("The geometry could not be read. Please draw or upload a Polygon or MultiPolygon.");
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private void UpdateGeometryValidation(string? message = null)
+    {
+        var field = EditContext.Field(GeometryUploadId);
+        _messageStore.Clear(field);
+        if (!string.IsNullOrEmpty(message))
+        {
+            _messageStore.Add(field, message);
+        }
+        EditContext.NotifyValidationStateChanged();
+    }
+
+    private void OnMapGeometryError(string message)
+    {
+        UpdateGeometryValidation(message);
+    }
+
+    private async Task OnGeoJsonSelected(IReadOnlyList<IBrowserFile>? files)
+    {
+        UpdateGeometryValidation();
+        if (!_canEdit || _miniMap is null || files is null || files.Count == 0)
+        {
+            return;
+        }
+
+        if (files.Count > 1)
+        {
+            UpdateGeometryValidation("Please select one GeoJSON file at a time.");
+            await InvokeAsync(StateHasChanged);
+            return;
+        }
+
+        var file = files[0];
+        _isUploadingGeometry = true;
+        await InvokeAsync(StateHasChanged);
+
+        try
+        {
+            await using var stream = file.OpenReadStream(5 * 1024 * 1024, _cts.Token);
+            using var reader = new StreamReader(stream);
+            await _miniMap.ImportGeoJsonAsync(await reader.ReadToEndAsync(_cts.Token));
+        }
+        catch (IOException ex)
+        {
+            logger.LogWarning(ex, "Unable to read uploaded geometry file {FileName}.", file.Name);
+            UpdateGeometryValidation("The GeoJSON file could not be read.");
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Unable to import uploaded geometry file {FileName}.", file.Name);
+            UpdateGeometryValidation("The GeoJSON file could not be imported.");
+        }
+        finally
+        {
+            _isUploadingGeometry = false;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private static readonly JsonSerializerOptions GeoJsonSerializerOptions = new()
+    {
+        Converters = { new GeoJsonConverterFactory() },
+    };
+
+    private static IEnumerable<Geometry> ReadPolygonGeometries(string geoJson)
+    {
+        using var document = JsonDocument.Parse(geoJson);
+        var root = document.RootElement;
+
+        IEnumerable<JsonElement> geometryElements = root.GetProperty("type").GetString() switch
+        {
+            "FeatureCollection" => root.GetProperty("features").EnumerateArray()
+                .Select(feature => feature.GetProperty("geometry")),
+            "Feature" => [root.GetProperty("geometry")],
+            _ => [root],
+        };
+
+        foreach (var element in geometryElements)
+        {
+            var geometry = JsonSerializer.Deserialize<Geometry>(element.GetRawText(), GeoJsonSerializerOptions)
+                ?? throw new FormatException("The GeoJSON geometry is empty.");
+            if (geometry is Polygon polygon)
+            {
+                yield return polygon;
+            }
+            else if (geometry is MultiPolygon multiPolygon)
+            {
+                foreach (var part in multiPolygon.Geometries.OfType<Polygon>())
+                {
+                    yield return part;
+                }
+            }
+            else
+            {
+                throw new FormatException("Only Polygon and MultiPolygon geometries are supported.");
+            }
+        }
+    }
+
+    private static MultiPolygon ToMultiPolygon(Geometry geometry)
+    {
+        var result = geometry switch
+        {
+            Polygon polygon => new MultiPolygon([polygon]),
+            MultiPolygon multiPolygon => multiPolygon,
+            GeometryCollection collection => new MultiPolygon([.. collection.Geometries.OfType<Polygon>()]),
+            _ => throw new FormatException("The dissolved geometry is not polygonal."),
+        };
+
+        result.SRID = 27700;
+        return result;
+    }
+
     private void ResetGeom()
     {
         Model.ByPolygon = null;
-        StateHasChanged();
+        UpdateGeometryValidation();
     }
 
 }
