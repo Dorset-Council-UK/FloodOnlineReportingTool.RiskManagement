@@ -48,7 +48,7 @@ public partial class OptionsMap(
     private IReadOnlyCollection<string> _wardResults = [];
     private string _selectedWard = string.Empty;
     private string _regionSearchErrorMessage = string.Empty;
-    private string _geometryErrorMessage = string.Empty;
+    private const string GeometryUploadId = "GeometryUpload";
     private bool _isUploadingGeometry;
     private CancellationTokenSource? _searchCts;
     private ValidationMessageStore _messageStore = default!;
@@ -132,7 +132,8 @@ public partial class OptionsMap(
 
     private async Task OnSearch()
     {
-        _messageStore.Clear();
+        _messageStore.Clear(EditContext.Field(nameof(Model.SearchReference)));
+        EditContext.NotifyValidationStateChanged();
 
         if (!_canEdit)
         {
@@ -280,7 +281,7 @@ public partial class OptionsMap(
 
     private async Task OnMapGeometryChanged(string geoJson)
     {
-        _geometryErrorMessage = string.Empty;
+        UpdateGeometryValidation();
 
         try
         {
@@ -300,20 +301,31 @@ public partial class OptionsMap(
         catch (Exception ex)
         {
             logger.LogWarning(ex, "The map returned invalid polygon GeoJSON.");
-            _geometryErrorMessage = "The geometry could not be read. Please draw or upload a Polygon or MultiPolygon.";
+            UpdateGeometryValidation("The geometry could not be read. Please draw or upload a Polygon or MultiPolygon.");
             await InvokeAsync(StateHasChanged);
         }
     }
 
+    private void UpdateGeometryValidation(string? message = null)
+    {
+        var field = EditContext.Field(GeometryUploadId);
+        _messageStore.Clear(field);
+        if (!string.IsNullOrEmpty(message))
+        {
+            _messageStore.Add(field, message);
+        }
+        EditContext.NotifyValidationStateChanged();
+    }
+
     private Task OnMapGeometryError(string message)
     {
-        _geometryErrorMessage = message;
+        UpdateGeometryValidation(message);
         return InvokeAsync(StateHasChanged);
     }
 
     private async Task OnGeoJsonSelected(IReadOnlyList<IBrowserFile>? files)
     {
-        _geometryErrorMessage = string.Empty;
+        UpdateGeometryValidation();
         if (!_canEdit || _miniMap is null || files is null || files.Count == 0)
         {
             return;
@@ -321,7 +333,7 @@ public partial class OptionsMap(
 
         if (files.Count > 1)
         {
-            _geometryErrorMessage = "Please select one GeoJSON file at a time.";
+            UpdateGeometryValidation("Please select one GeoJSON file at a time.");
             await InvokeAsync(StateHasChanged);
             return;
         }
@@ -339,7 +351,7 @@ public partial class OptionsMap(
         catch (IOException ex)
         {
             logger.LogWarning(ex, "Unable to read uploaded geometry file {FileName}.", file.Name);
-            _geometryErrorMessage = "The GeoJSON file could not be read.";
+            UpdateGeometryValidation("The GeoJSON file could not be read.");
         }
         catch (OperationCanceledException)
         {
@@ -347,7 +359,7 @@ public partial class OptionsMap(
         catch (Exception ex)
         {
             logger.LogError(ex, "Unable to import uploaded geometry file {FileName}.", file.Name);
-            _geometryErrorMessage = "The GeoJSON file could not be imported.";
+            UpdateGeometryValidation("The GeoJSON file could not be imported.");
         }
         finally
         {
@@ -413,7 +425,7 @@ public partial class OptionsMap(
     private void ResetGeom()
     {
         Model.ByPolygon = null;
-        _geometryErrorMessage = string.Empty;
+        UpdateGeometryValidation();
     }
 
 }

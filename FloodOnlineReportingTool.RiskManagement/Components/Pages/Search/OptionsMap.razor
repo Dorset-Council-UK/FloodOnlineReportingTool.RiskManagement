@@ -28,10 +28,10 @@ else
                 }
 
                 <GdsGridRow>
-                    <GdsGridColumn Width="GdsGridColumnWidth.OneThirdFromDesktop">
-                        <EditForm EditContext="regionContext" OnSubmit="OnSearch" FormName="RegionForm">
-                            <FluentValidator />
-                            <GdsErrorSummary />
+                    <EditForm EditContext="regionContext" OnSubmit="OnSearch" FormName="RegionForm">
+                        <FluentValidator />
+                        <GdsErrorSummary />
+                        <GdsGridColumn Width="GdsGridColumnWidth.OneThirdFromDesktop">
 
                             <GdsHeading Level="2" Size="GdsSize.Medium">Add by region</GdsHeading>
 
@@ -79,41 +79,38 @@ else
                                         {
                                             <option value="@option">@option</option>
                                         }
-                                    </GdsSelect> 
+                                    </GdsSelect>
                                 </GdsFormGroup>
                             }
 
                             <GdsHeading Level="2" Size="GdsSize.Medium">Upload a polygon</GdsHeading>
                             <GdsFormGroup>
                                 <GdsLabel Text="Upload GeoJSON" />
+                                <GdsErrorMessage />
                                 @if (_canEdit)
                                 {
-                                    <GdsFileInput Id="GeometryUpload" IsBusy="_isUploadingGeometry" OnFilesSubmitted="OnGeoJsonSelected" />
-                                }
-                                @if (!string.IsNullOrEmpty(_geometryErrorMessage))
-                                {
-                                    <p class="govuk-error-message">@_geometryErrorMessage</p>
+                                    <GdsFileInput Id="@GeometryUploadId" IsBusy="_isUploadingGeometry" OnFilesSubmitted="OnGeoJsonSelected" />
                                 }
                             </GdsFormGroup>
+                        </GdsGridColumn>
+                    
 
-                        </EditForm>
-                    </GdsGridColumn>
 
-                    <GdsGridColumn Width="GdsGridColumnWidth.TwoThirdsFromDesktop">
-                        <div style="height:400px" class="govuk-!-margin-bottom-2">
-                            <MiniMap @ref="_miniMap" Geometry="Model.ByPolygon" EnableEditing="_canEdit" OnGeometryChanged="OnMapGeometryChanged" OnGeometryError="OnMapGeometryError"></MiniMap>
-                        </div>
+                        <GdsGridColumn Width="GdsGridColumnWidth.TwoThirdsFromDesktop">
+                            <div style="height:400px" class="govuk-!-margin-bottom-2">
+                                <MiniMap @ref="_miniMap" Geometry="Model.ByPolygon" EnableEditing="_canEdit" OnGeometryChanged="OnMapGeometryChanged" OnGeometryError="OnMapGeometryError"></MiniMap>
+                            </div>
 
-                        @if (Model.ByPolygon != null)
-                        {
-                            <GdsButton AdditionalCssClasses="govuk-button--secondary" IsSubmit="false" PreventDoubleClick OnClick="@ResetGeom" Text="Reset Search Geometry" disabled="@(!_canEdit)" />
-                        }
-                    </GdsGridColumn>
+                            @if (Model.ByPolygon != null)
+                            {
+                                <GdsButton AdditionalCssClasses="govuk-button--secondary" IsSubmit="false" PreventDoubleClick OnClick="@ResetGeom" Text="Reset Search Geometry" disabled="@(!_canEdit)" />
+                            }
+                        </GdsGridColumn>
+                    </EditForm>
                 </GdsGridRow>
             </div>
 
             <EditForm EditContext="EditContext" FormName="CreateSearchOptions">
-                <GdsErrorSummary />
 
                 <GdsGridRow>
                     <GdsGridColumn Width="GdsGridColumnWidth.Full">
