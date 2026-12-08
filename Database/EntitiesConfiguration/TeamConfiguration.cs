@@ -12,9 +12,14 @@ internal class TeamConfiguration : IEntityTypeConfiguration<Team>
 {
     public void Configure(EntityTypeBuilder<Team> builder)
     {
-        builder
-            .Property(t => t.Id)
-            .ValueGeneratedNever();
+        //builder
+        //    .Property(t => t.Id)
+        //    .ValueGeneratedNever();
+
+        builder.HasKey(t => t.Id);
+
+        builder.HasIndex(t => t.TeamName)
+            .IsUnique();
 
         builder
             .ToTable(o => o.HasComment("Teams to which users can belong"));

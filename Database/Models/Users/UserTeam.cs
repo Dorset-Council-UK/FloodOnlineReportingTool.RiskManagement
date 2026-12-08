@@ -1,4 +1,5 @@
-﻿using System;
+﻿using FloodOnlineReportingTool.Database.Models.Media;
+using System;
 using System.Collections.Generic;
 using System.Text;
 
@@ -14,6 +15,8 @@ public record UserTeam
     }
 
     public Guid TeamID { get; init; }
-    public string? UserID { get; init; }
+    public string UserID { get; init; }
     public bool IsAdmin { get; init; }
+
+    public ICollection<Team> Teams { get; set; } = [];
 }

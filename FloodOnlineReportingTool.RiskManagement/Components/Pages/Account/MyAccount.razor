@@ -1,6 +1,9 @@
 ﻿@page "/account/myaccount"
-@using Microsoft.AspNetCore.Components.Authorization
 @using System.Security.Claims
+@using FloodOnlineReportingTool.Database.Models.Users
+@using Microsoft.AspNetCore.Components.Authorization
+@inject FloodOnlineReportingTool.Database.Repositories.IUserRepository UserRepository
+@inject NavigationManager navigationManager
 
 <PageTitle>Manage your account</PageTitle>
 
@@ -8,8 +11,9 @@
     <Authorized>
         <GdsHeading Level="1">Manage your account</GdsHeading>
         <p>Your account details and password are managed by your identity provider.</p>
+
+        <GdsHeading Level="2" AdditionalCssClasses="govuk-!-padding-top-6">Basic details</GdsHeading>
         <table class="govuk-table">
-            <caption class="govuk-table__caption govuk-table__caption--m">Basic details</caption>
             <tbody class="govuk-table__body">
                 <tr class="govuk-table__row">
                     <th scope="row" class="govuk-table__header">Display Name</th>
@@ -26,18 +30,58 @@
             </tbody>
         </table>
 
-        <GdsHeading Level="2">Your roles</GdsHeading>
+        <GdsHeading Level="2" AdditionalCssClasses="govuk-!-padding-top-6">Your roles</GdsHeading>
         <p>
             These are the roles that have been assigned to you by your system administrator. They control what you can and can't do in the app.
         </p>
         @if (UserRoles is not null && UserRoles.Any())
         {
-            <ul class="govuk-list govuk-list--bullet">
-                @foreach (Claim role in UserRoles)
-                {
-                    <li>@role.Value</li>
-                }
-            </ul>
+            <table class="govuk-table">
+                <tbody class="govuk-table__body">
+                    @foreach (Claim role in UserRoles)
+                    {
+                        <tr class="govuk-table__row">     
+                            <td class="govuk-table__cell">@role.Value</td>
+                        </tr>                    
+                    }
+                </tbody>
+            </table>
+        }
+        else
+        {
+            <GdsWarning Text="You have no assigned roles." />
+        }
+
+        <GdsHeading Level="2" AdditionalCssClasses="govuk-!-padding-top-6">Your teams</GdsHeading>
+        <p>
+            These are the teams to which you belong. If you'd like to join a team then please contact that team's administrator to arrange this.
+        </p>
+        @if (UserTeams is not null && UserTeams.Any())
+        {
+            <table class="govuk-table">
+                <thead class="govuk-table__head">
+                    <tr class="govuk-table__row">
+                        <th scope="col" class="govuk-table__header">Team</th>
+                        <th scope="col" class="govuk-table__header">Email</th>
+                        <th scope="col" class="govuk-table__header">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="govuk-table__body">
+                    @foreach (Team team in UserTeams)
+                    {
+                        <tr class="govuk-table__row">
+                            <td class="govuk-table__cell">@team.TeamName</td>
+                            <td class="govuk-table__cell">@team.EmailAddress</td>
+                            <td class="govuk-table__cell">
+                                @if(team.UserIsTeamAdmin)
+                                {
+                                    <GdsButton IsSubmit="false" AdditionalCssClasses="govuk-button--secondary" OnClick="() => ManageTeam(team.Id)" Text="Manage this team" />
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
         }
         else
         {
@@ -81,11 +125,13 @@
     [CascadingParameter]
     private Task<AuthenticationState>? AuthenticationStateTask { get; set; }
 
-    private string? UserID{ get; set; }
-    private string? UserDisplayName{ get; set; }
-    private string? UserPrimaryEmailAddress { get; set; }
-    private IEnumerable<System.Security.Claims.Claim>? UserClaims{ get; set; }
-    private IEnumerable<System.Security.Claims.Claim>? UserRoles { get; set; }
+    private string? UserID;
+    private string? UserDisplayName;
+    private string? UserPrimaryEmailAddress;
+    private IEnumerable<System.Security.Claims.Claim>? UserClaims;
+    private IEnumerable<System.Security.Claims.Claim>? UserRoles;
+    private IEnumerable<Team> UserTeams = [];
+    private readonly CancellationTokenSource _cts = new();
 
     protected override async Task OnInitializedAsync()
     {
@@ -98,6 +144,13 @@
             UserPrimaryEmailAddress = authState.User.Email;
             UserClaims = authState.User.Claims;
             UserRoles = UserClaims.Where(c => c.Type == ClaimTypes.Role);
+
+            UserTeams = await UserRepository.GetUsersTeams(UserID, _cts.Token);
         }
+    }
+
+    private void ManageTeam(Guid id)
+    {
+        navigationManager.NavigateTo($"account/teammanagement/{id.ToString()}");
     }
 }

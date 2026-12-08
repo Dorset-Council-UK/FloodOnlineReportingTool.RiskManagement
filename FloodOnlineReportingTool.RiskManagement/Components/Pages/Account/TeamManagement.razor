@@ -1,0 +1,110 @@
+﻿@page "/account/teammanagement/{TeamID}"
+@using System.Security.Claims
+@using FloodOnlineReportingTool.Database.Models.Users
+@using Microsoft.AspNetCore.Components.Authorization
+@inject FloodOnlineReportingTool.Database.Repositories.IUserRepository UserRepository
+
+
+<PageTitle>Manage your account</PageTitle>
+
+<AuthorizeView>
+    <Authorized>
+        <GdsHeading Level="1">Manage your team</GdsHeading>
+        @if (team is not null && isUserAdminOfTeam)
+        {
+            <GdsHeading Level="2" AdditionalCssClasses="govuk-!-padding-top-6">Team details</GdsHeading>
+            <table class="govuk-table">
+                <tbody class="govuk-table__body">
+                    <tr class="govuk-table__row">
+                        <th scope="row" class="govuk-table__header">Team Name</th>
+                        <td class="govuk-table__cell">@team.TeamName</td>
+                    </tr>
+                    <tr class="govuk-table__row">
+                        <th scope="row" class="govuk-table__header">Email</th>
+                        <td class="govuk-table__cell">@team.EmailAddress</td>
+                    </tr>
+                    <tr class="govuk-table__row">
+                        <th scope="row" class="govuk-table__header">Description</th>
+                        <td class="govuk-table__cell">@team.Description</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <GdsHeading Level="2" AdditionalCssClasses="govuk-!-padding-top-6">Team members</GdsHeading>
+            <table class="govuk-table">
+                <thead class="govuk-table__head">
+                    <tr class="govuk-table__row">
+                        <th scope="col" class="govuk-table__header">User ID</th>
+                        <th scope="col" class="govuk-table__header">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="govuk-table__body">
+                    @foreach (string s in teamUsers)
+                    {
+                        <tr class="govuk-table__row">
+                            <td class="govuk-table__cell">@s</td>
+                            <td class="govuk-table__cell">
+                                <GdsButton IsSubmit="false" AdditionalCssClasses="govuk-button--warning" OnClick="() => DeleteUserTeam(s)" Text="Remove user from team" />
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+
+            <GdsHeading Level="3" AdditionalCssClasses="govuk-!-padding-top-6">Add team member</GdsHeading>
+            <GdsFormGroup>
+                <GdsLabel Text="New team member email adderess" />
+                <GdsInputText @bind-Value=newTeamMemberEmailAddress class="govuk-input" />
+                <GdsButton IsSubmit="false" AdditionalCssClasses="govuk-button--secondary" OnClick="AddUserTeam" Text="Check and add new team member" />
+            </GdsFormGroup>
+        }
+        else
+        {
+            <GdsWarning Text="You are not allowed to manage this team." />
+        }
+</Authorized>
+</AuthorizeView>
+
+@code {
+    [Parameter]
+    public required string TeamID { get; set; }
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationStateTask { get; set; }
+
+    private string? userID;
+    private Team? team;
+    private bool isUserAdminOfTeam = false;
+    private IEnumerable<string> teamUsers = [];
+    private string? newTeamMemberEmailAddress;
+    private readonly CancellationTokenSource _cts = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (AuthenticationStateTask != null)
+        {
+            var authState = await AuthenticationStateTask;
+
+            userID = authState.User.UserId;
+            Guid teamID = new Guid(TeamID);
+            team = await UserRepository.GetTeamByID(teamID, _cts.Token);
+            isUserAdminOfTeam = await UserRepository.IsUserAdminOfTeam(userID, teamID, _cts.Token);
+
+            if (team is not null && isUserAdminOfTeam)
+            {
+                teamUsers = await UserRepository.GetTeamsUsers(teamID, _cts.Token);
+            }
+        }
+    }
+
+    private async Task DeleteUserTeam(string userID)
+    {
+        await UserRepository.DeleteUserTeam(userID, team!.Id, _cts.Token);
+        teamUsers = await UserRepository.GetTeamsUsers(team!.Id, _cts.Token);
+    }
+
+    private void AddUserTeam()
+    {
+        //TODO: Get user ID from email address
+        // Show error if no matching address?
+    }
+}
