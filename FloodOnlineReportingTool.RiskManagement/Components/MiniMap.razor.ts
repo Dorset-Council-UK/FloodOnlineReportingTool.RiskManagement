@@ -640,12 +640,7 @@ function createDrawControl(map: MapLibreMap, draw: TerraDraw): HTMLElement {
         icon.setAttribute('aria-hidden', 'true');
         button.appendChild(icon);
 
-        button.addEventListener('click', () => {
-            action();
-            if (document.activeElement instanceof HTMLElement) {
-                document.activeElement.blur();
-            }
-        });
+        button.addEventListener('click', action);
         container.appendChild(button);
     };
 
@@ -687,8 +682,15 @@ function setMapInteractionMode(map: MapLibreMap, mode: MapInteractionMode): void
 }
 
 function addDrawFeatures(draw: TerraDraw, features: GeoJSONStoreFeatures[]): void {
+    const existingIds = new Set(draw.getSnapshot().map(feature => feature.id));
     const invalid = draw.addFeatures(features).find(result => !result.valid);
     if (invalid) {
+        const addedIds = draw.getSnapshot()
+            .filter(feature => !existingIds.has(feature.id))
+            .map(feature => feature.id);
+        if (addedIds.length > 0) {
+            draw.removeFeatures(addedIds);
+        }
         throw new Error(`The polygon could not be displayed${invalid.reason ? `: ${invalid.reason}` : '.'}`);
     }
 }
@@ -706,7 +708,7 @@ function extractPolygonFeatures(data: GeoJSON): GeoJSONStoreFeatures[] {
         if (!geometry) continue;
         if (geometry.type === 'Polygon') {
             polygons.push({
-                ...feature,
+                type: 'Feature',
                 properties: { ...(feature.properties ?? {}), mode: 'polygon' },
                 geometry: {
                     ...geometry,
