@@ -2,7 +2,7 @@
 @using System.Security.Claims
 @using FloodOnlineReportingTool.Database.Models.Users
 @using Microsoft.AspNetCore.Components.Authorization
-@inject FloodOnlineReportingTool.Database.Repositories.IUserRepository UserRepository
+@inject FloodOnlineReportingTool.RiskManagement.Services.IUserService UserService
 
 
 <PageTitle>Manage your account</PageTitle>
@@ -85,21 +85,23 @@
             var authState = await AuthenticationStateTask;
 
             userID = authState.User.UserId;
-            Guid teamID = new Guid(TeamID);
-            team = await UserRepository.GetTeamByID(teamID, _cts.Token);
-            isUserAdminOfTeam = await UserRepository.IsUserAdminOfTeam(userID, teamID, _cts.Token);
+            team = await UserService.GetTeamByID(TeamID, _cts.Token);
+            isUserAdminOfTeam = await UserService.IsUserAdminOfTeam(userID, TeamID, _cts.Token);
 
             if (team is not null && isUserAdminOfTeam)
             {
-                teamUsers = await UserRepository.GetTeamsUsers(teamID, _cts.Token);
+                teamUsers = await UserService.GetTeamsUsers(TeamID, _cts.Token);
             }
         }
     }
 
     private async Task DeleteUserTeam(string userID)
     {
-        await UserRepository.DeleteUserTeam(userID, team!.Id, _cts.Token);
-        teamUsers = await UserRepository.GetTeamsUsers(team!.Id, _cts.Token);
+        if (team!.Id is not null)
+        {
+            await UserService.DeleteUserTeam(userID, team!.Id, _cts.Token);
+            teamUsers = await UserService.GetTeamsUsers(team!.Id, _cts.Token);
+        }
     }
 
     private void AddUserTeam()

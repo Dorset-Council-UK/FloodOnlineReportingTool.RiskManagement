@@ -2,7 +2,7 @@
 @using System.Security.Claims
 @using FloodOnlineReportingTool.Database.Models.Users
 @using Microsoft.AspNetCore.Components.Authorization
-@inject FloodOnlineReportingTool.Database.Repositories.IUserRepository UserRepository
+@inject FloodOnlineReportingTool.RiskManagement.Services.IUserService UserService
 @inject NavigationManager navigationManager
 
 <PageTitle>Manage your account</PageTitle>
@@ -145,11 +145,11 @@
             UserClaims = authState.User.Claims;
             UserRoles = UserClaims.Where(c => c.Type == ClaimTypes.Role);
 
-            UserTeams = await UserRepository.GetUsersTeams(UserID, _cts.Token);
+            UserTeams = await UserService.GetUsersTeams(UserID, _cts.Token);
         }
     }
 
-    private void ManageTeam(Guid id)
+    private void ManageTeam(string id)
     {
         navigationManager.NavigateTo($"account/teammanagement/{id.ToString()}");
     }

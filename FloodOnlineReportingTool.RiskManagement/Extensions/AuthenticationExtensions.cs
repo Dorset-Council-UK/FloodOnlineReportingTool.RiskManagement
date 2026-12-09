@@ -1,9 +1,12 @@
-﻿using FloodOnlineReportingTool.RiskManagement.Authorization;
+﻿using Azure.Identity;
+using FloodOnlineReportingTool.RiskManagement.Authorization;
 using FloodOnlineReportingTool.RiskManagement.Endpoints.Account;
+using FloodOnlineReportingTool.RiskManagement.Exceptions;
 using FloodOnlineReportingTool.RiskManagement.Options;
 using FloodOnlineReportingTool.RiskManagement.Services;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.Extensions.Options;
+using Microsoft.Graph;
 using Microsoft.Identity.Web;
 using Polly;
 
@@ -19,7 +22,7 @@ internal static class AuthenticationExtensions
         internal IHostApplicationBuilder AddAuthentication()
         {
             var azureAdSection = builder.Configuration
-                .GetRequiredSection(Constants.AzureAd);
+                .GetRequiredSection(Microsoft.Identity.Web.Constants.AzureAd);
 
             var reportStatusApiSection = builder.Configuration
                 .GetRequiredSection(DownstreamAPIOptions.SectionName)
@@ -36,12 +39,16 @@ internal static class AuthenticationExtensions
             var azureApiGeoApiKey = azureApiGeoApiSection
                 .GetValue<string>("ApiKey")
                 ?? throw new InvalidOperationException($"Configuration value '{DownstreamAPIOptions.SectionName}:{DownstreamAPIOptions.AzureApiGeoApi}:ApiKey' is required.");
+            var graphSection = builder.Configuration
+                .GetRequiredSection(DownstreamAPIOptions.SectionName)
+                .GetRequiredSection(DownstreamAPIOptions.MicrosoftGraph);
 
             // Setup Authentication
             builder.Services
                 .AddAuthentication(OpenIdConnectDefaults.AuthenticationScheme)
                 .AddMicrosoftIdentityWebApp(azureAdSection)
                 .EnableTokenAcquisitionToCallDownstreamApi()
+                .AddMicrosoftGraph(graphSection)
                 .AddDownstreamApi(RiskManagementOptions.ReportStatusApi, reportStatusApiSection)
                 .AddDownstreamApi(DownstreamAPIOptions.GeoServerApi, geoserverApiSection)
                 .AddDownstreamApi(DownstreamAPIOptions.GeoServerApiPublic, geoserverPublicApiSection)

@@ -22,7 +22,7 @@ builder.Services.AddMemoryCache();
 
 builder.Services.AddScoped<IReportStatusClient, ReportStatusClient>();
 builder.Services.AddScoped<IAzureApiClient, AzureApiClient>();
-builder.Services.AddScoped<IUserRepository, UserRepository>();
+builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<ISearchOptionsState, SearchOptionsState>();
 builder.Services.AddScoped<IFloodEventState, FloodEventState>();
 builder.Services.AddScoped<ISettingsService, SettingsService>();
