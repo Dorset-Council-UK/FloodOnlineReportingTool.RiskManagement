@@ -1,6 +1,8 @@
 ﻿using FloodOnlineReportingTool.Database.Models.ResultModels;
 using FloodOnlineReportingTool.Database.Models.Users;
+using FloodOnlineReportingTool.RiskManagement.Authorization;
 using FloodOnlineReportingTool.RiskManagement.Extensions;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore.Internal;
 using Microsoft.Graph;
 using Microsoft.Graph.Me.GetMemberGroups;
@@ -10,6 +12,7 @@ namespace FloodOnlineReportingTool.RiskManagement.Services;
 
 public class UserService(GraphServiceClient graphServiceClient) : IUserService
 {
+    [Authorize(Policy = PolicyNames.GroupsRead)]
     private async Task<Microsoft.Graph.Models.GroupCollectionResponse?> GetGroups(CancellationToken cancellationToken, string? requestConfigurationFilter = null)
     {
         return await graphServiceClient.Groups.GetAsync((requestConfiguration) =>
