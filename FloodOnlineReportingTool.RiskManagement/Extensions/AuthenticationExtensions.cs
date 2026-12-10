@@ -91,6 +91,14 @@ internal static class AuthenticationExtensions
                 .AddPolicy(PolicyNames.Admin, policy => policy
                     .RequireAuthenticatedUser()
                     .RequireRole(RoleNames.Admin))
+                .AddPolicy(PolicyNames.GroupsRead, policy => policy
+                    .RequireAuthenticatedUser()
+                    .RequireAssertion(context =>
+                        context.User.IsInRole(RoleNames.GroupsRead) ||
+                        context.User.IsInRole(RoleNames.GroupsManage)))
+                .AddPolicy(PolicyNames.GroupsManage, policy => policy
+                    .RequireAuthenticatedUser()
+                    .RequireRole(RoleNames.GroupsManage))
                 .SetFallbackPolicy(policy: null); // Anonymous access allowed unless [Authorize] is used
 
             // Register GeoServer client
