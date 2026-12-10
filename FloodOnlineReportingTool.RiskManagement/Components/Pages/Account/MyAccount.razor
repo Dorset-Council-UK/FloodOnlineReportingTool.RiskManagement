@@ -149,8 +149,9 @@
         }
     }
 
-    private void ManageTeam(string id)
+    private void ManageTeam(string? id)
     {
-        navigationManager.NavigateTo($"account/teammanagement/{id.ToString()}");
+        if (id is not null)
+            navigationManager.NavigateTo($"account/teammanagement/{id}");
     }
 }
