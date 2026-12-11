@@ -1041,6 +1041,19 @@ namespace FloodOnlineReportingTool.Database.Migrations
                         });
                 });
 
+            modelBuilder.Entity("FloodOnlineReportingTool.Database.Models.Lookups.TeamEmail", b =>
+                {
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("TeamName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.ToTable("TeamEmails", "fortriskmanagement");
+                });
+
             modelBuilder.Entity("FloodOnlineReportingTool.Database.Models.Media.MediaItem", b =>
                 {
                     b.Property<Guid>("Id")
