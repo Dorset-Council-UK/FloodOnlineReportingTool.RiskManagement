@@ -7,6 +7,7 @@ using FloodOnlineReportingTool.Database.Models.Lookups;
 using FloodOnlineReportingTool.Database.Models.Messaging;
 using FloodOnlineReportingTool.Database.Models.ResultModels;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Internal;
 using System.Data;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -201,6 +202,28 @@ public class FloodEventRepository(
 
         // update event log?
         return Result<FloodEvent?>.Success(updatedFloodEvent);
+    }
+
+
+    public async Task<Result<FloodReportSourceStatusUpdateRequested>> TriggerInvestigation(string reference, string sourceReference, Guid? currentRecordStatusID, CancellationToken cancellationToken)
+    {
+        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+
+        var outMessage = new FloodReportSourceStatusUpdateRequested(reference,
+            sourceReference,
+            currentRecordStatusID ?? RecordStatusIds.Error,
+            RecordStatusIds.ActionNeeded,
+            DateTimeOffset.UtcNow);
+        OutboxMessage outboxMessage = new()
+        {
+            MessageType = nameof(FloodReportSourceStatusUpdateRequested),
+            Message = JsonSerializer.Serialize(outMessage, _jsonOptions),
+            Status = MessageStatus.Pending,
+        };
+        context.OutboxMessages.Add(outboxMessage);
+        await context.SaveChangesAsync(cancellationToken);
+
+        return Result<FloodReportSourceStatusUpdateRequested>.Success(outMessage);
     }
 
     public async Task<(bool IsSuccess, string? MediaReference)> CreateMediaUrl(Guid floodEventId, DateTimeOffset mediaExpiry, CancellationToken cancellationToken)

@@ -1,4 +1,5 @@
-﻿using FloodOnlineReportingTool.Database.Models.FloodEvents;
+﻿using FloodOnlineReportingTool.Contracts;
+using FloodOnlineReportingTool.Database.Models.FloodEvents;
 using FloodOnlineReportingTool.Database.Models.Lookups;
 using FloodOnlineReportingTool.Database.Models.ResultModels;
 
@@ -55,4 +56,6 @@ public interface IFloodEventRepository
     /// Updates the public media URL expiry for the flood event.
     /// </summary>
     Task<bool> UpdateMediaUrlExpiry(Guid floodEventId, DateTimeOffset mediaExpiry, CancellationToken cancellationToken);
+    
+    Task<Result<FloodReportSourceStatusUpdateRequested>> TriggerInvestigation(string reference, string sourceReference, Guid? currentRecordStatusID, CancellationToken cancellationToken);
 }

@@ -1,4 +1,7 @@
+using FloodOnlineReportingTool.Contracts;
 using FloodOnlineReportingTool.Contracts.Shared;
+using FloodOnlineReportingTool.Database.Models.FloodEvents;
+using FloodOnlineReportingTool.Database.Models.Messaging;
 using FloodOnlineReportingTool.Database.Repositories;
 using FloodOnlineReportingTool.RiskManagement.Converters;
 using FloodOnlineReportingTool.RiskManagement.Extensions;
@@ -24,6 +27,7 @@ public partial class Details(
     IReportStatusClient reportStatusClient,
     ICommonRepository commonRepository,
     IActionLogRepository actionLogRepository,
+    IFloodEventRepository floodEventRepository,
     ISettingsService settingsService,
     NavigationManager navigationManager,
     IJSRuntime js,
@@ -183,15 +187,14 @@ public partial class Details(
         runningTriggerInvestigation = true;
         allowTriggerInvestigation = false;
 
-        //Just put this in to test the UI changing bit.
-        await Task.Delay(2000);
-
         //TODO:
         // - Send message to service bus
         // - Wait for reply?
         // - Update UI appropriately.
 
-        runningTriggerInvestigation = false;
+        await floodEventRepository.TriggerInvestigation(Reference, Reference,
+            ViewModel?.RecordStatusId,
+            _cts.Token);
     }
 
 

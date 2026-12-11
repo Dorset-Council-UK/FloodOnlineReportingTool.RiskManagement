@@ -48,10 +48,10 @@
                             {
                                 <GdsButton IsSubmit="false" PreventDoubleClick AdditionalCssClasses="govuk-button--secondary" Text="Trigger Investigation" OnClick="@TriggerInvestigation" />
                             }
-                            @if (runningTriggerInvestigation)
+                            else if (runningTriggerInvestigation)
                             {
                                 <p class="govuk-tag--yellow govuk-body-l">
-                                    Triggering investigation...
+                                    Investigation is being triggered...
                                 </p>
                             }
                         </EditForm>
