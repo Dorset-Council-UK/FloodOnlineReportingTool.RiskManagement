@@ -9,4 +9,5 @@ public interface ICommonRepository
     Task<IList<ReportStatus>> GetReportStatuses(CancellationToken ct);
     Task<IList<FloodStatus>> GetFloodStatuses(CancellationToken ct);
     Task<IList<InvestigationStatus>> GetInvestigationStatuses(CancellationToken ct);
+    Task<IList<TeamEmail>> GetAllEmails(CancellationToken ct);
 }

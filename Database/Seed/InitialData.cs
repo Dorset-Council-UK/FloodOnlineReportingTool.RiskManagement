@@ -2,6 +2,7 @@
 using FloodOnlineReportingTool.Database.Models.Lookups;
 using RecordStatusIds = FloodOnlineReportingTool.Contracts.Shared.RecordStatusIds;
 using FloodOnlineReportingTool.Database.Models.Enums;
+using System.Runtime.CompilerServices;
 
 namespace FloodOnlineReportingTool.Database.Seed;
 
@@ -17,7 +18,7 @@ internal static class InitialData
             new EventStatus(EventStatusIds.PreparePhase, "Prepare Phase", 1, "A forecast of/imminent risk of buildings/land being flooded"),
             new EventStatus(EventStatusIds.ResponsePhase, "Response Phase", 2, "Buildings/land are currently flooded"),
             new EventStatus(EventStatusIds.RecoveryPhase, "Recovery Phase", 3, "A recent flood event where buildings/land are no longer flooded but remedial work to properties is on-going"),
-            new EventStatus(EventStatusIds.AnalysePhase, "Analyse Phase", 4, "A past flood event where homes/businesses/land are no longer affected")     
+            new EventStatus(EventStatusIds.AnalysePhase, "Analyse Phase", 4, "A past flood event where homes/businesses/land are no longer affected")
         ];
     }
 
