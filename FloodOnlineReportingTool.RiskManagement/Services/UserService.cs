@@ -5,28 +5,16 @@ using FloodOnlineReportingTool.RiskManagement.Extensions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore.Internal;
 using Microsoft.Graph;
+using GraphModels = Microsoft.Graph.Models;
 using Microsoft.Graph.Me.GetMemberGroups;
+using Microsoft.Identity.Client;
 using System.Collections.Immutable;
 
 namespace FloodOnlineReportingTool.RiskManagement.Services;
 
-public class UserService(GraphServiceClient graphServiceClient) : IUserService
+public class UserService(GraphServiceClient graphServiceClient, ILogger<UserService> logger) : IUserService
 {
-    [Authorize(Policy = PolicyNames.GroupsRead)]
-    private async Task<Microsoft.Graph.Models.GroupCollectionResponse?> GetGroups(CancellationToken cancellationToken, string? requestConfigurationFilter = null)
-    {
-        return await graphServiceClient.Groups.GetAsync((requestConfiguration) =>
-        {
-            requestConfiguration.QueryParameters.Filter = requestConfigurationFilter; // "hasMembersWithLicenseErrors eq true";
-            requestConfiguration.QueryParameters.Select = ["id", "displayName", "mail", "description"];
-        }, cancellationToken: cancellationToken);
-    }
-
-    private async Task<Microsoft.Graph.Models.Group?> GetGroupByID(string groupID, CancellationToken cancellationToken)
-    {
-        var groups = await GetGroups(cancellationToken, $"id eq {groupID}");
-        return groups?.Value?.FirstOrDefault();
-    }
+    
 
     //private async Task<IReadOnlyCollection<Team>> GetTeams(CancellationToken cancellationToken, string? requestConfigurationFilter = null)
     //{
@@ -36,6 +24,7 @@ public class UserService(GraphServiceClient graphServiceClient) : IUserService
 
     public async Task<IReadOnlyCollection<Team>> GetAllTeams(CancellationToken cancellationToken)
     {
+
         var groups = await GetGroups(cancellationToken);
         return [.. groups.ToTeams()];
     }
@@ -43,8 +32,11 @@ public class UserService(GraphServiceClient graphServiceClient) : IUserService
 
     public async Task<IEnumerable<Team>> GetUsersTeams(string userID, CancellationToken cancellationToken)
     {
-        var groups = await GetGroups(cancellationToken);
-        return [.. groups.ToTeams()];
+        //var groups = await GetGroups(cancellationToken);
+        //return [.. groups.ToTeams()];
+        var x = await graphServiceClient.Me.TransitiveMemberOf.GraphGroup.GetAsync();
+        return x.ToTeams();
+        //return [new Team(x!.Id, x.DisplayName, x.Mail, x.AboutMe)];
         //await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
 
         //IQueryable<UserTeam> usersTeams = context.UserTeams
@@ -88,8 +80,8 @@ public class UserService(GraphServiceClient graphServiceClient) : IUserService
 
     public async Task<IEnumerable<string>> GetTeamsUsers(string teamID, CancellationToken cancellationToken)
     {
-        //var g = await GetGroup(cancellationToken, teamID);
-        //g.Members.First()
+        var members = await GetGroupMembers(teamID, cancellationToken);
+        return members?.Select(m => m.Id ?? string.Empty) ?? [];
         //await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
 
         //IQueryable<string> usersTeams = context.UserTeams
@@ -100,15 +92,15 @@ public class UserService(GraphServiceClient graphServiceClient) : IUserService
         //return await usersTeams
         //    .ToListAsync(cancellationToken);
 
-        return ["Alice Andrews", "Bob Brown"];
+        //return ["Alice Andrews", "Bob Brown"];
     }
 
 
     public async Task<Result<string?>> CreateUserTeam(string groupID, string userID, CancellationToken cancellationToken)
     {
-        var group = await GetGroupByID(groupID, cancellationToken);
-        var x = graphServiceClient.Users.GetAsync()
-        group.Members.Add
+        //var group = await GetGroupByID(groupID, cancellationToken);
+        //var x = graphServiceClient.Users.GetAsync()
+        //group.Members.Add
         throw new NotImplementedException();
         //await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
         //UserTeam? existingUserTeam = await context.UserTeams
@@ -144,5 +136,36 @@ public class UserService(GraphServiceClient graphServiceClient) : IUserService
         //await context.SaveChangesAsync(cancellationToken);
 
         //return DeleteResult<UserTeam>.Success();
+    }
+
+
+    [Authorize(Policy = PolicyNames.GroupsRead)]
+    private async Task<GraphModels.GroupCollectionResponse?> GetGroups(CancellationToken cancellationToken, string? requestConfigurationFilter = null)
+    {
+        try
+        {
+            return await graphServiceClient.Groups.GetAsync((requestConfiguration) =>
+            {
+                requestConfiguration.QueryParameters.Filter = requestConfigurationFilter; // "hasMembersWithLicenseErrors eq true";
+                requestConfiguration.QueryParameters.Select = ["id", "displayName", "mail", "description"];
+            }, cancellationToken: cancellationToken);
+        }
+        catch (MsalUiRequiredException ex)
+        {
+            logger.LogDebug(ex, "Cannot get groups - admin consent required.");
+            throw;
+        }
+    }
+
+    private async Task<GraphModels.Group?> GetGroupByID(string groupID, CancellationToken cancellationToken)
+    {
+        var groups = await GetGroups(cancellationToken, $"id eq {groupID}");
+        return groups?.Value?.FirstOrDefault();
+    }
+
+    private async Task<List<GraphModels.DirectoryObject>> GetGroupMembers(string groupID, CancellationToken cancellationToken)
+    {
+        var group = await GetGroupByID(groupID, cancellationToken);
+        return group?.Members ?? [];
     }
 }
