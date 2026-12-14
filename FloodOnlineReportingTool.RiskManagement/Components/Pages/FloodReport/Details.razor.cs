@@ -1,3 +1,4 @@
+using FloodOnlineReportingTool.Contracts.Shared;
 using FloodOnlineReportingTool.Database.Repositories;
 using FloodOnlineReportingTool.RiskManagement.Converters;
 using FloodOnlineReportingTool.RiskManagement.Extensions;
@@ -22,6 +23,7 @@ public partial class Details(
     ILogger<Details> logger,
     IReportStatusClient reportStatusClient,
     ICommonRepository commonRepository,
+    IFloodReportRepository floodReportRepository,
     IActionLogRepository actionLogRepository,
     ISettingsService settingsService,
     NavigationManager navigationManager,
@@ -41,6 +43,8 @@ public partial class Details(
     private bool _notFound = false;
     private string ReportStatus { get; set; } = string.Empty;
     private Guid? AcknowledgeAction { get; set; }
+    private bool allowTriggerInvestigation = false;
+    private bool runningTriggerInvestigation = false;
     private string _selfUrl => navigationManager.Uri;
 
     // Shared EditContext for all action buttons on the page - errors from any action
@@ -96,6 +100,8 @@ public partial class Details(
                 var reportStatuses = await commonRepository.GetReportStatuses(_cts.Token);
                 ReportStatus = reportStatuses.Where(rs => rs.Id == ViewModel.RecordStatusId).Select(rs => rs.Text).FirstOrDefault() ?? string.Empty;
 
+                allowTriggerInvestigation = ViewModel.RecordStatusId == RecordStatusIds.New || ViewModel.RecordStatusId == RecordStatusIds.Viewed;
+
                 AcknowledgeAction = await actionLogRepository.GetAcknowledgeActionByReport(ViewModel.Reference, _cts.Token);
                 logger.LogInformation("Flood report details loaded successfully for reference");
             }
@@ -115,6 +121,18 @@ public partial class Details(
         }
 
         _isLoading = false;
+    }
+
+    private async Task TriggerInvestigation()
+    {
+        runningTriggerInvestigation = true;
+        allowTriggerInvestigation = false;
+
+        await floodReportRepository.TriggerInvestigation(Reference,
+            ViewModel?.RecordStatusId,
+            _cts.Token);
+
+        // Refresh the page to show the updated status and disable the button.
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
