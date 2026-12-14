@@ -1,5 +1,6 @@
 ﻿@page "/event/{Reference}"
 
+@using FloodOnlineReportingTool.Contracts.Shared
 @using FloodOnlineReportingTool.RiskManagement.Authorization
 @using Microsoft.AspNetCore.Components.Authorization
 
@@ -101,7 +102,13 @@
                         }
                     }
 
-                    <GdsHeading Level="2">Basic details</GdsHeading>
+                    <div style="display: flex; justify-content: space-between; align-items: baseline;">
+                        <GdsHeading Level="2">Basic details</GdsHeading>
+                        @if (_canWrite)
+                        {
+                            <GdsLink Href="@($"event/details/{Reference}")">Edit Flood Event</GdsLink>
+                        }
+                    </div>
                     <dl class="govuk-summary-list">
                         <div class="govuk-summary-list__row">
                             <dt class="govuk-summary-list__key govuk-!-width-one-quarter govuk-!-padding-right-1">
@@ -151,7 +158,26 @@
                                 Record status
                             </dt>
                             <dd class="govuk-summary-list__value">
-                                @ViewModel.RecordStatus
+                                @if (!_canWrite)
+                                {
+                                    @ViewModel.RecordStatus
+                                }
+                                else
+                                {
+                                    <GdsSelect T="Guid" 
+                                    @bind-Value="ViewModel.RecordStatusGuid" 
+                                    @bind-Value:after="() => UpdateRecordStatus()"
+                                    style="width:75%;">
+                                        @foreach (var option in _eventStatuses)
+                                        {
+                                            <option value="@option.Id">@option.Text</option>
+                                        }
+                                    </GdsSelect>
+                                    @if (_isSavingRecordStatus)
+                                    {
+                                        <GdsButton IsSubmit="false" OnClick="@SaveRecordStatus" Text="Save" />
+                                    }
+                                }
                             </dd>
                         </div>
                         <div class="govuk-summary-list__row">
@@ -159,7 +185,26 @@
                                 Flood status
                             </dt>
                             <dd class="govuk-summary-list__value">
-                                @ViewModel.FloodStatus
+                                @if (!_canWrite)
+                                {
+                                    @ViewModel.FloodStatus
+                                }
+                                else
+                                {
+                                    <GdsSelect T="Guid" 
+                                    @bind-Value="ViewModel.FloodStatusGuid" 
+                                    @bind-Value:after="() => UpdateFloodStatus()"
+                                    style="width:75%;">
+                                        @foreach (var option in _floodStatuses)
+                                        {
+                                            <option value="@option.Id">@option.Text</option>
+                                        }
+                                    </GdsSelect>
+                                    @if (_isSavingFloodStatus)
+                                    {
+                                        <GdsButton IsSubmit="false" OnClick="@SaveFloodStatus" Text="Save" />
+                                    }
+                                }
                             </dd>
                         </div>
                         <div class="govuk-summary-list__row">
@@ -167,10 +212,47 @@
                                 Investigation status
                             </dt>
                             <dd class="govuk-summary-list__value">
-                                @ViewModel.InvestigationStatus
+                                @if (!_canWrite)
+                                {
+                                    @ViewModel.InvestigationStatus
+                                } else
+                                {
+                                   <GdsSelect T="Guid"
+                                           @bind-Value="ViewModel.InvestigationStatusGuid"
+                                           @bind-Value:after="() => UpdateInvestigationStatus()"
+                                           style="width:75%;">
+                                        @foreach (var option in _investigationStatuses)
+                                        {
+                                            <option value="@option.Id">@option.Text</option>
+                                        }
+                                    </GdsSelect>
+                                    @if (_isSavingInvestigationStatus)
+                                    {
+                                        <GdsButton IsSubmit="false" OnClick="@SaveInvestigationStatus" Text="Save" />
+                                    } 
+                                }
+                            </dd>
+                        </div>
+                        <div class="govuk-summary-list__row">
+                            <dt class="govuk-summary-list__key govuk-!-width-one-quarter govuk-!-padding-right-1">
+                                Status notes
+                            </dt>
+                            <dd class="govuk-summary-list__value">
+                                @ViewModel.StatusNote
                             </dd>
                         </div>
                     </dl>
+                    @if (_isSavingInvestigationStatus)
+                    {
+                        @if (ViewModel.InvestigationStatusGuid == Section19StatusIds.Section19Included)
+                        {
+                            <GdsWarning Icon="!" Text="Report completed! This will lock associated reports if not already done." />
+                        }
+                        else if (ViewModel.InvestigationStatusGuid != Section19StatusIds.NoSection19)
+                        {
+                            <GdsWarning Icon="!" Text="This will trigger a request for residents to complete the investigation form." />
+                        }
+                    }
 
                     <GdsHeading Level="2">About the flood</GdsHeading>
                     <dl class="govuk-summary-list">
@@ -272,6 +354,47 @@
 
                     <p><GdsLink Href="@($"event/propertysummary/{Reference}")">Full details for all affected properties</GdsLink></p>
 
+                    <GdsHeading Level="3">Utility impacts</GdsHeading>
+                    <table class="govuk-table">
+                        <thead class="govuk-table__head">
+                            <tr class="govuk-table__row">
+                                <th scope="col" class="govuk-table__header">Total</th>
+                                <th scope="col" class="govuk-table__header">Without gas</th>
+                                <th scope="col" class="govuk-table__header">Without electricity</th>
+                                <th scope="col" class="govuk-table__header">Without water</th>
+                                <th scope="col" class="govuk-table__header">Without foul sewer</th>
+                            </tr>
+                        </thead>
+                        <tbody class="govuk-table__body">
+                            <tr class="govuk-table__row">
+                                <td class="govuk-table__cell">@ViewModel.EstimatedDisruptedUtilities</td>
+                                <td class="govuk-table__cell">@ViewModel.EstimatedNoGas</td>
+                                <td class="govuk-table__cell">@ViewModel.EstimatedNoElectric</td>
+                                <td class="govuk-table__cell">@ViewModel.EstimatedNoWaterSupply</td>
+                                <td class="govuk-table__cell">@ViewModel.EstimatedNoFoul</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    
+                    <dl class="govuk-summary-list">
+                        <div class="govuk-summary-list__row">
+                            <dt class="govuk-summary-list__key govuk-!-width-one-quarter govuk-!-padding-right-1">
+                                Uninhabitable properties
+                            </dt>
+                            <dd class="govuk-summary-list__value">
+                                @ViewModel.EstimatedUninhabitable
+                            </dd>
+                        </div>
+                        <div class="govuk-summary-list__row">
+                            <dt class="govuk-summary-list__key govuk-!-width-one-quarter govuk-!-padding-right-1">
+                                Vulnerable people
+                            </dt>
+                            <dd class="govuk-summary-list__value">
+                                @ViewModel.EstimatedVulnerable
+                            </dd>
+                        </div>
+                    </dl>
+
                     <GdsHeading Level="2">Location</GdsHeading>
                     <dl class="govuk-summary-list">
                         <div class="govuk-summary-list__row">
@@ -296,9 +419,13 @@
                                 }
                             </dd>
                         </div>
-                    </dl>                    
+                    </dl>
+                    @if (_mapResultsTooMany)
+                    {
+                        <GdsWarning Text="There are too many flood report results to display on the map." />
+                    }
                     <div style="height:300px;" class="govuk-!-margin-bottom-2">
-                        <MiniMap Geometry=ViewModel.Geom></MiniMap>
+                        <MiniMap @ref="_miniMapRef" OnBecameVisible="AddMarkersToMiniMap" Geometry=ViewModel.Geom></MiniMap>
                     </div>
 
                 </GdsGridColumn>
@@ -307,7 +434,6 @@
 
                     <GdsHeading Level="2" Size="GdsSize.Medium">Further details</GdsHeading>
                     <p><GdsLink Href="@($"event/propertysummary/{Reference}")">Affected properties</GdsLink></p>
-                    <p><GdsLink Href="@($"event/impactsummary/{Reference}")">Flood impacts</GdsLink></p>
                     <p><GdsLink Href="@($"event/attachments/{Reference}")">Attachments</GdsLink></p>
                     <p><GdsLink Href="@($"event/comments/{Reference}")">Comments</GdsLink></p>
                     <hr class="govuk-section-break govuk-section-break--m" />

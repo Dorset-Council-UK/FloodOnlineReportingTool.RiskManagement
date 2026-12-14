@@ -27,6 +27,7 @@ public class RiskManagementDbContext(DbContextOptions<RiskManagementDbContext> o
     public DbSet<DownstreamApiLayer> DownstreamApiLayers { get; set; }
     public DbSet<MediaItem> MediaItems { get; set; }
     public DbSet<TeamEmail> TeamEmails { get; set; }
+    public DbSet<PublicMediaSubmission> PublicMediaSubmissions { get; set; }
 
     public virtual DbSet<FailedImport> FailedImports { get; set; }
 

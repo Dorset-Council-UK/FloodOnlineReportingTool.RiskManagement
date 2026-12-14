@@ -1,14 +1,19 @@
 using FloodOnlineReportingTool.Contracts.Shared;
+using FloodOnlineReportingTool.Database.Models.Lookups;
 using FloodOnlineReportingTool.Database.Repositories;
 using FloodOnlineReportingTool.RiskManagement.Authorization;
 using FloodOnlineReportingTool.RiskManagement.Converters;
+using FloodOnlineReportingTool.RiskManagement.Extensions;
+using FloodOnlineReportingTool.RiskManagement.Models;
 using FloodOnlineReportingTool.RiskManagement.Models.Event;
 using FloodOnlineReportingTool.RiskManagement.Models.Order;
+using FloodOnlineReportingTool.RiskManagement.Models.Search;
 using FloodOnlineReportingTool.RiskManagement.Services;
 using GdsBlazorComponents;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.Identity.Web;
 using Microsoft.JSInterop;
 using QRCoder;
 using System.Net;
@@ -22,12 +27,18 @@ public partial class Index(
     ISettingsService settingsService,
     IFloodEventRepository floodEventRepository,
     ICommonRepository commonRepository,
+    IReportStatusClient reportStatusClient,
     IAuthorizationService authorizationService,
+    MicrosoftIdentityConsentAndConditionalAccessHandler consentHandler,
     NavigationManager navigationManager
 )
 {
     [CascadingParameter]
     public Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    private ICollection<FloodStatus> _floodStatuses = [];
+    private ICollection<EventStatus> _eventStatuses = [];
+    private ICollection<InvestigationStatus> _investigationStatuses = [];
 
     // Static reverse lookup: OrganisationIds Guid → display name.
     // This avoids an extra DB call since organisation names are defined as constants in the contracts.
@@ -45,6 +56,10 @@ public partial class Index(
     private readonly CancellationTokenSource _cts = new();
     private EventOverviewViewModel? ViewModel { get; set; } = default!;
     private bool _isLoading = false;
+    private bool _isSavingRecordStatus = false;
+    private bool _isSavingFloodStatus = false;
+    private bool _isSavingInvestigationStatus = false;
+    private Guid _recordId = Guid.Empty;
     private bool _isExportingJson;
 
     private bool _isExportingCsv;
@@ -55,6 +70,11 @@ public partial class Index(
     private int _mediaUrlExtensionWeeks = 2;
     private string _mediaUrlExtensionWeeksText = "2";
     private string? _mediaUrlExtensionError;
+
+    private bool _mapResultsTooMany;
+    private MiniMap? _miniMapRef;
+    private IList<ReportStatus> _reportStatuses = [];
+
 
     protected override async Task OnInitializedAsync()
     {
@@ -89,21 +109,25 @@ public partial class Index(
             var eventResult = await floodEventRepository.GetBySearchReference(Reference, 27700, _cts.Token);
             if (eventResult.IsSuccess && eventResult.ResultModel is not null)
             {
-                var floodEvent = eventResult.ResultModel;
+                // Load the options
+                _floodStatuses = await commonRepository.GetFloodStatuses(_cts.Token);
+                _eventStatuses = await floodEventRepository.GetEventStatuses(_cts.Token);
+                _investigationStatuses = await commonRepository.GetInvestigationStatuses(_cts.Token);
 
-                var eventStatusesTask = floodEventRepository.GetEventStatuses(_cts.Token);
-                var floodStatusesTask = commonRepository.GetFloodStatuses(_cts.Token);
-                var investigationStatusesTask = commonRepository.GetInvestigationStatuses(_cts.Token);
+                _reportStatuses = await commonRepository.GetReportStatuses(_cts.Token);
+
+                var floodEvent = eventResult.ResultModel;
+                _recordId = floodEvent.Id;
                 var primaryCausesTask = commonRepository.GetFloodProblems("Primary", _cts.Token);
                 var secondaryCausesTask = commonRepository.GetFloodProblems("Secondary", _cts.Token);
 
-                await Task.WhenAll(eventStatusesTask, floodStatusesTask, investigationStatusesTask, primaryCausesTask, secondaryCausesTask);
+                await Task.WhenAll(primaryCausesTask, secondaryCausesTask);
 
-                var recordStatus = (await eventStatusesTask).FirstOrDefault(s => s.Id == floodEvent.RecordStatus)?.Text ?? string.Empty;
+                var recordStatus = _eventStatuses.FirstOrDefault(s => s.Id == floodEvent.RecordStatus)?.Text ?? string.Empty;
 
-                var floodStatus = (await floodStatusesTask).FirstOrDefault(s => s.Id == floodEvent.FloodStatus)?.Text ?? string.Empty;
+                var floodStatus = _floodStatuses.FirstOrDefault(s => s.Id == floodEvent.FloodStatus)?.Text ?? string.Empty;
 
-                var investigationStatus = (await investigationStatusesTask).FirstOrDefault(s => s.Id == floodEvent.InvestigationStatus)?.Text ?? string.Empty;
+                var investigationStatus = _investigationStatuses.FirstOrDefault(s => s.Id == floodEvent.InvestigationStatus)?.Text ?? string.Empty;
 
                 // Resolve flood cause names from the SavedSearch.FloodSources Guids.
                 // FloodSources maps to FloodProblem records (previously called "flood sources" but
@@ -141,6 +165,9 @@ public partial class Index(
                     UpdatedBy = floodEvent.SavedSearch.UpdatedBy ?? string.Empty,
                     FloodingStart = floodEvent.SavedSearch.ResultsFrom ?? default,
                     FloodingEnd = floodEvent.SavedSearch.ResultsTo ?? default,
+                    RecordStatusGuid = floodEvent.RecordStatus,
+                    FloodStatusGuid = floodEvent.FloodStatus,
+                    InvestigationStatusGuid = floodEvent.InvestigationStatus,
                     RecordStatus = recordStatus,
                     FloodStatus = floodStatus,
                     InvestigationStatus = investigationStatus,
@@ -197,6 +224,82 @@ public partial class Index(
         await base.OnAfterRenderAsync(firstRender);
     }
 
+    private async Task UpdateRecordStatus()
+    {
+        if (!_canWrite)
+        {
+            return;
+        }
+
+        _isSavingRecordStatus = true;
+    }
+
+    private async Task SaveRecordStatus()
+    {
+        if(_canWrite == false || _recordId == Guid.Empty || ViewModel is null || AuthenticationState is null)
+        {
+            return;
+        }
+
+        var updated = await floodEventRepository.UpdateRecordStatus(_recordId, ViewModel.RecordStatusGuid, _cts.Token);
+        if (updated)
+        {
+            _isSavingRecordStatus = false;
+        }
+    }
+
+    private async Task UpdateFloodStatus()
+    {
+        if (!_canWrite)
+        {
+            return;
+        }
+
+        _isSavingFloodStatus = true;
+    }
+
+    private async Task SaveFloodStatus()
+    {
+        if (_canWrite == false || _recordId == Guid.Empty || ViewModel is null || AuthenticationState is null)
+        {
+            return;
+        }
+
+        var updated = await floodEventRepository.UpdateFloodStatus(_recordId, ViewModel.FloodStatusGuid, _cts.Token);
+        if (updated)
+        {
+            _isSavingFloodStatus = false;
+        }
+    }
+
+    private async Task UpdateInvestigationStatus()
+    {
+        if (!_canWrite)
+        {
+            return;
+        }
+
+        _isSavingInvestigationStatus = true;
+    }
+
+    private async Task SaveInvestigationStatus()
+    {
+        if (_canWrite == false || _recordId == Guid.Empty || ViewModel is null || AuthenticationState is null)
+        {
+            return;
+        }
+
+        var updated = await floodEventRepository.UpdateInvestigationStatus(
+            _recordId,
+            ViewModel.InvestigationStatusGuid,
+            _cts.Token);
+
+        if (updated)
+        {
+            _isSavingInvestigationStatus = false;
+        }
+    }
+
     private async Task CreatePublicMediaUrl()
     {
         if (!_canWrite)
@@ -233,7 +336,7 @@ public partial class Index(
             return "";
         }
 
-        var mediaPath = $"{EventPages.MediaUpload.Url.TrimEnd('/')}/{ViewModel.MediaReference}";
+        var mediaPath = $"{EventPages.PublicMediaUpload.Url.TrimEnd('/')}/{ViewModel.MediaReference}";
         return navigationManager.ToAbsoluteUri(mediaPath).ToString();
     }
 
@@ -430,5 +533,56 @@ public partial class Index(
             GeneralPages.Home.ToGdsBreadcrumb(),
             new ($"{EventPages.View.Url}/{Reference}", $"Flood event {Reference}"),
         ];
+    }
+
+
+    private async Task AddMarkersToMiniMap()
+    {
+        const int maxMapResults = 1000;
+        try
+        {
+            var eventResult = await floodEventRepository.GetBySearchReference(Reference, 27700, _cts.Token);
+            var savedSearch = eventResult?.ResultModel?.SavedSearch;
+            if (savedSearch is null)
+                return;
+
+            var rawResult = await reportStatusClient.SearchFloodReports(
+                savedSearch.ResultsFrom,
+                savedSearch.ResultsTo,
+                savedSearch.FloodSources,
+                null,
+                null,
+                savedSearch.Postcode,
+                savedSearch.Geom,
+                1,
+                maxMapResults,
+                _cts.Token);
+
+            if (rawResult.TotalCount >= maxMapResults)
+            {
+                _mapResultsTooMany = true;
+                return;
+            }
+
+            var result = rawResult.ToFloodResultItem(_reportStatuses);
+
+            if (result?.Results is not null && _miniMapRef is not null)
+            {
+                await _miniMapRef.UpdateMarkersAsync(result.Results.ToMarkers());
+            }
+        }
+        catch (MicrosoftIdentityWebChallengeUserException ex)
+        {
+            logger.LogWarning(ex, "Consent required while fetching map data");
+            consentHandler.HandleException(ex);
+        }
+        catch (OperationCanceledException)
+        {
+            // Expected during normal cancellation; no action required.
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Error while fetching flood report data for map view");
+        }
     }
 }

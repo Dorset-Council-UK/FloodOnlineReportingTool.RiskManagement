@@ -23,7 +23,7 @@ public abstract record CSVDataCreator<T>(IReadOnlyCollection<string> Headers) wh
 
         WriteHeaderToMemoryStream(csvWriter);
         WriteObjectToMemoryStream(objectToWriteToCSV, csvWriter);
-        csvWriter.NextRecord();
+        csvWriter.EndRecord();
     }
 
     /// <summary>
@@ -35,7 +35,7 @@ public abstract record CSVDataCreator<T>(IReadOnlyCollection<string> Headers) wh
         foreach (var header in Headers)
             csvWriter.WriteField(header);
 
-        csvWriter.NextRecord();
+        csvWriter.EndRecord();
     }
 
     /// <summary>

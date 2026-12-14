@@ -19,7 +19,6 @@
         <p>You can upload up to @MaxNumFiles files, maximum of @MaxFileSizeMB MB per file.</p>
 
         <EditForm EditContext="_editContext" OnValidSubmit="OnValidSubmit" FormName="Media">
-            <FluentValidationValidator />
             <GdsErrorSummary />
 
             <GdsSpinner Show="_isLoading" ShowMessage="true" />
