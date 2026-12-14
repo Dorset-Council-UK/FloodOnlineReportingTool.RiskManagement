@@ -7,6 +7,7 @@ using FloodOnlineReportingTool.RiskManagement.Models.Order;
 using FloodOnlineReportingTool.RiskManagement.Models.Report;
 using FloodOnlineReportingTool.RiskManagement.Services;
 using GdsBlazorComponents;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Forms;
@@ -28,7 +29,8 @@ public partial class Details(
     ISettingsService settingsService,
     NavigationManager navigationManager,
     IJSRuntime js,
-    MicrosoftIdentityConsentAndConditionalAccessHandler consentHandler)
+    MicrosoftIdentityConsentAndConditionalAccessHandler consentHandler,
+    IAuthorizationService authorizationService)
 {
     private IReadOnlyCollection<GdsBreadcrumb> Breadcrumbs { get; set; } = [];
 
@@ -43,6 +45,7 @@ public partial class Details(
     private bool _notFound = false;
     private string ReportStatus { get; set; } = string.Empty;
     private Guid? AcknowledgeAction { get; set; }
+    private bool _hasWriterPolicy;
     private bool allowTriggerInvestigation = false;
     private bool runningTriggerInvestigation = false;
     private string _selfUrl => navigationManager.Uri;
@@ -84,6 +87,8 @@ public partial class Details(
                 return;
             }
         }
+
+        _hasWriterPolicy = await AuthenticationState.TryIsWriterAsync(authorizationService);
 
         try
         {

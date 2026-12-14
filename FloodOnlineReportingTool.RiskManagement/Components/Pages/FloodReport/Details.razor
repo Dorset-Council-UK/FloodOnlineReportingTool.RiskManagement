@@ -35,7 +35,6 @@
                     @* TODO - add working link to full report to button *@
                     <GdsButton AdditionalCssClasses="no-print" Text="View the complete report" />
 
-                    @* TODO - add action buttons functionality once decided *@
                     <div class="govuk-button-group no-print">
                         <EditForm EditContext="_actionsEditContext">
                             <GdsErrorSummary />
@@ -44,11 +43,11 @@
                             {
                                 <GdsButton IsSubmit="false" PreventDoubleClick AdditionalCssClasses="govuk-button--secondary" Text="Acknowledge Report" OnClick="@AcknowledgeAsync" />
                             }
-                            @if (allowTriggerInvestigation)
+                            @if (_hasWriterPolicy && allowTriggerInvestigation)
                             {
                                 <GdsButton IsSubmit="false" PreventDoubleClick AdditionalCssClasses="govuk-button--secondary" Text="Trigger Investigation" OnClick="@TriggerInvestigation" />
                             }
-                            else if (runningTriggerInvestigation)
+                            else if (_hasWriterPolicy && runningTriggerInvestigation)
                             {
                                 <p class="govuk-tag--yellow govuk-body-l">
                                     Investigation is being triggered...
