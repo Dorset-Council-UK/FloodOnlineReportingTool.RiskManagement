@@ -1,0 +1,74 @@
+﻿@attribute [AllowAnonymous]
+@page "/test"
+@using FloodOnlineReportingTool.RiskManagement.Services
+
+<h1>Test</h1>
+
+<p>Test: <GdsButton IsSubmit="@false" Text="New Flood Event Team" OnClick="TestNewFloodEventTeam" /></p>
+<p>Test: <GdsButton IsSubmit="@false" Text="NewFloodEventYours" OnClick="TestNewFloodEventYours" /></p>
+<p>Test: <GdsButton IsSubmit="@false" Text="NewFloodReportTeam" OnClick="TestNewFloodReportTeam" /></p>
+
+@code {
+    [Inject]
+    private ILogger<Test> _logger { get; set; } = default!;
+
+    [Inject]
+    private NavigationManager NavigationManager { get; set; } = default!;
+
+    [Inject]
+    private IGovNotifyEmailSender _govNotifyEmailSender { get; set; } = default!;
+
+    private async Task TestNewFloodEventTeam()
+    {
+        string emailAddress = "matthew.vincent@dorsetcouncil.gov.uk";
+        string eventReference = "Test event reference";
+        string eventUrl = NavigationManager.Uri;
+        string eventTitle = "Test event title";
+        string eventStatus = "Test event status";
+
+        var id = await _govNotifyEmailSender.SendNewFloodEventTeamNotification(emailAddress, eventReference, eventUrl, eventTitle, eventStatus);
+        if (id is null)
+        {
+            _logger.LogError("Failed to send NewFloodEventTeamNotification");
+        }
+        else
+        {
+            _logger.LogInformation("NewFloodEventTeamNotification sent successfully with {ID}", id);
+        }
+    }
+
+    private async Task TestNewFloodEventYours()
+    {
+        string emailAddress = "matthew.vincent@dorsetcouncil.gov.uk";
+        string eventReference = "Test event reference";
+        string displayName = "Test display name";
+        string eventUrl = NavigationManager.Uri;
+
+        var id = await _govNotifyEmailSender.SendNewFloodEventYoursNotification(emailAddress, eventReference, displayName, eventUrl);
+        if (id is null)
+        {
+            _logger.LogError("Failed to send NewFloodEventYoursNotification");
+        }
+        else
+        {
+            _logger.LogInformation("NewFloodEventYoursNotification sent successfully with {ID}", id);
+        }
+    }
+
+    private async Task TestNewFloodReportTeam()
+    {
+        string emailAddress = "matthew.vincent@dorsetcouncil.gov.uk";
+        string recordReference = "Test record reference";
+        string recordUrl = NavigationManager.Uri;
+
+        var id = await _govNotifyEmailSender.SendNewFloodReportTeamNotification(emailAddress, recordReference, recordUrl);
+        if (id is null)
+        {
+            _logger.LogError("Failed to send NewFloodReportTeamNotification");
+        }
+        else
+        {
+            _logger.LogInformation("NewFloodReportTeamNotification sent successfully with {ID}", id);
+        }
+    }
+}
