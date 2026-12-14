@@ -2,7 +2,6 @@
 using FloodOnlineReportingTool.Database.Models.Lookups;
 using RecordStatusIds = FloodOnlineReportingTool.Contracts.Shared.RecordStatusIds;
 using FloodOnlineReportingTool.Database.Models.Enums;
-using System.Runtime.CompilerServices;
 
 namespace FloodOnlineReportingTool.Database.Seed;
 

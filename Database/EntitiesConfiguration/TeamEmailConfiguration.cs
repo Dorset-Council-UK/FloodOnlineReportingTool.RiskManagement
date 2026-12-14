@@ -12,9 +12,6 @@ internal class TeamEmailConfiguration : IEntityTypeConfiguration<TeamEmail>
 {
     public void Configure(EntityTypeBuilder<TeamEmail> builder)
     {
-        builder.HasNoKey();
-
-        //builder
-        //    .HasData(InitialData.TeamEmailData());
+        builder.HasKey(te => te.TeamName);        
     }
 }
