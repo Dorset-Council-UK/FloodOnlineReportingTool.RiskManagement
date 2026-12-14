@@ -192,7 +192,7 @@ public partial class Details(
         // - Wait for reply?
         // - Update UI appropriately.
 
-        await floodEventRepository.TriggerInvestigation(Reference, Reference,
+        await floodEventRepository.TriggerInvestigation(Reference,
             ViewModel?.RecordStatusId,
             _cts.Token);
     }

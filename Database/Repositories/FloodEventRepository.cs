@@ -205,12 +205,12 @@ public class FloodEventRepository(
     }
 
 
-    public async Task<Result<FloodReportSourceStatusUpdateRequested>> TriggerInvestigation(string reference, string sourceReference, Guid? currentRecordStatusID, CancellationToken cancellationToken)
+    public async Task<Result<FloodReportSourceStatusUpdateRequested>> TriggerInvestigation(string reference, Guid? currentRecordStatusID, CancellationToken cancellationToken)
     {
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
 
         var outMessage = new FloodReportSourceStatusUpdateRequested(reference,
-            sourceReference,
+            string.Empty,
             currentRecordStatusID ?? RecordStatusIds.Error,
             RecordStatusIds.ActionNeeded,
             DateTimeOffset.UtcNow);

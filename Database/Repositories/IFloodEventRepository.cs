@@ -57,5 +57,5 @@ public interface IFloodEventRepository
     /// </summary>
     Task<bool> UpdateMediaUrlExpiry(Guid floodEventId, DateTimeOffset mediaExpiry, CancellationToken cancellationToken);
     
-    Task<Result<FloodReportSourceStatusUpdateRequested>> TriggerInvestigation(string reference, string sourceReference, Guid? currentRecordStatusID, CancellationToken cancellationToken);
+    Task<Result<FloodReportSourceStatusUpdateRequested>> TriggerInvestigation(string reference, Guid? currentRecordStatusID, CancellationToken cancellationToken);
 }
