@@ -25,15 +25,15 @@
         }
         else if (!_isLoading && ViewModel is not null)
         {
-            var firstSource = ViewModel.SourceRecords?.FirstOrDefault();
-
             <GdsHeading Level="1">Flood report @ViewModel.Reference</GdsHeading>
 
             <GdsGridRow AdditionalCssClasses="govuk-!-margin-bottom-2">
                 <GdsGridColumn Width="GdsGridColumnWidth.TwoThirds" AdditionalCssClasses="print-main-column">
 
-                    @* TODO - add working link to full report to button *@
-                    <GdsButton AdditionalCssClasses="no-print" Text="View the complete report" />
+                    @if (CompleteReportUrl is not null)
+                    {
+                        <GdsButton IsSubmit="false" AdditionalCssClasses="no-print" Text="View the complete report" OnClick="@OpenCompleteReportAsync" />
+                    }
 
                     <div class="govuk-button-group no-print">
                         <EditForm EditContext="_actionsEditContext">

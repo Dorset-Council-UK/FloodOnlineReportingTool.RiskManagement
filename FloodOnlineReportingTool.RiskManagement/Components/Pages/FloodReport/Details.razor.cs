@@ -48,6 +48,7 @@ public partial class Details(
     private bool _hasWriterPolicy;
     private bool allowTriggerInvestigation = false;
     private bool runningTriggerInvestigation = false;
+    private Uri? CompleteReportUrl => ViewModel?.SourceRecords.FirstOrDefault()?.ViewUri;
     private string _selfUrl => navigationManager.Uri;
 
     // Shared EditContext for all action buttons on the page - errors from any action
@@ -138,6 +139,16 @@ public partial class Details(
             _cts.Token);
 
         // Refresh the page to show the updated status and disable the button.
+    }
+
+    private async Task OpenCompleteReportAsync()
+    {
+        if (CompleteReportUrl is not Uri reportUri)
+        {
+            return;
+        }
+
+        await js.InvokeVoidAsync("open", reportUri.ToString(), "_blank", "noopener,noreferrer");
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
