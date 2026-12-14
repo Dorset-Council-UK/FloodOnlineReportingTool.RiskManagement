@@ -101,7 +101,7 @@ public partial class Details(
                 var reportStatuses = await commonRepository.GetReportStatuses(_cts.Token);
                 ReportStatus = reportStatuses.Where(rs => rs.Id == ViewModel.RecordStatusId).Select(rs => rs.Text).FirstOrDefault() ?? string.Empty;
 
-                allowTriggerInvestigation = reportStatuses.Any(rs => rs.Id.Equals(RecordStatusIds.New) || rs.Id.Equals(RecordStatusIds.Viewed));
+                allowTriggerInvestigation = ViewModel.RecordStatusId == RecordStatusIds.New || ViewModel.RecordStatusId == RecordStatusIds.Viewed;
 
                 AcknowledgeAction = await actionLogRepository.GetAcknowledgeActionByReport(ViewModel.Reference, _cts.Token);
                 logger.LogInformation("Flood report details loaded successfully for reference");
@@ -186,15 +186,14 @@ public partial class Details(
     {
         runningTriggerInvestigation = true;
         allowTriggerInvestigation = false;
-
-        //TODO:
-        // - Send message to service bus
-        // - Wait for reply?
-        // - Update UI appropriately.
-
+        
         await floodEventRepository.TriggerInvestigation(Reference,
             ViewModel?.RecordStatusId,
             _cts.Token);
+
+        //TODO:
+        // - Wait for reply?
+        // - Update UI appropriately.
     }
 
 
