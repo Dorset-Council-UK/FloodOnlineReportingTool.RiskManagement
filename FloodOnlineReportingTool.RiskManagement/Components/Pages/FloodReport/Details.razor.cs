@@ -1,3 +1,4 @@
+using FloodOnlineReportingTool.Contracts.Shared;
 using FloodOnlineReportingTool.Database.Repositories;
 using FloodOnlineReportingTool.RiskManagement.Converters;
 using FloodOnlineReportingTool.RiskManagement.Extensions;
@@ -6,6 +7,7 @@ using FloodOnlineReportingTool.RiskManagement.Models.Order;
 using FloodOnlineReportingTool.RiskManagement.Models.Report;
 using FloodOnlineReportingTool.RiskManagement.Services;
 using GdsBlazorComponents;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Forms;
@@ -22,11 +24,13 @@ public partial class Details(
     ILogger<Details> logger,
     IReportStatusClient reportStatusClient,
     ICommonRepository commonRepository,
+    IFloodReportRepository floodReportRepository,
     IActionLogRepository actionLogRepository,
     ISettingsService settingsService,
     NavigationManager navigationManager,
     IJSRuntime js,
-    MicrosoftIdentityConsentAndConditionalAccessHandler consentHandler)
+    MicrosoftIdentityConsentAndConditionalAccessHandler consentHandler,
+    IAuthorizationService authorizationService)
 {
     private IReadOnlyCollection<GdsBreadcrumb> Breadcrumbs { get; set; } = [];
 
@@ -41,6 +45,10 @@ public partial class Details(
     private bool _notFound = false;
     private string ReportStatus { get; set; } = string.Empty;
     private Guid? AcknowledgeAction { get; set; }
+    private bool _hasWriterPolicy;
+    private bool allowTriggerInvestigation = false;
+    private bool runningTriggerInvestigation = false;
+    private Uri? CompleteReportUrl => ViewModel?.SourceRecords.FirstOrDefault()?.ViewUri;
     private string _selfUrl => navigationManager.Uri;
 
     // Shared EditContext for all action buttons on the page - errors from any action
@@ -81,6 +89,8 @@ public partial class Details(
             }
         }
 
+        _hasWriterPolicy = await AuthenticationState.TryIsWriterAsync(authorizationService);
+
         try
         {
             _gettingToken = false;
@@ -95,6 +105,8 @@ public partial class Details(
                 ViewModel = reportResult.ResultModel;
                 var reportStatuses = await commonRepository.GetReportStatuses(_cts.Token);
                 ReportStatus = reportStatuses.Where(rs => rs.Id == ViewModel.RecordStatusId).Select(rs => rs.Text).FirstOrDefault() ?? string.Empty;
+
+                allowTriggerInvestigation = ViewModel.RecordStatusId == RecordStatusIds.New || ViewModel.RecordStatusId == RecordStatusIds.Viewed;
 
                 AcknowledgeAction = await actionLogRepository.GetAcknowledgeActionByReport(ViewModel.Reference, _cts.Token);
                 logger.LogInformation("Flood report details loaded successfully for reference");
@@ -115,6 +127,28 @@ public partial class Details(
         }
 
         _isLoading = false;
+    }
+
+    private async Task TriggerInvestigation()
+    {
+        runningTriggerInvestigation = true;
+        allowTriggerInvestigation = false;
+
+        await floodReportRepository.TriggerInvestigation(Reference,
+            ViewModel?.RecordStatusId,
+            _cts.Token);
+
+        // Refresh the page to show the updated status and disable the button.
+    }
+
+    private async Task OpenCompleteReportAsync()
+    {
+        if (CompleteReportUrl is not Uri reportUri)
+        {
+            return;
+        }
+
+        await js.InvokeVoidAsync("open", reportUri.ToString(), "_blank", "noopener,noreferrer");
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

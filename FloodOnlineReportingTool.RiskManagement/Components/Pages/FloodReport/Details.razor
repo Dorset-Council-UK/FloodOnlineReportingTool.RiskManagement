@@ -25,17 +25,16 @@
         }
         else if (!_isLoading && ViewModel is not null)
         {
-            var firstSource = ViewModel.SourceRecords?.FirstOrDefault();
-
             <GdsHeading Level="1">Flood report @ViewModel.Reference</GdsHeading>
 
             <GdsGridRow AdditionalCssClasses="govuk-!-margin-bottom-2">
                 <GdsGridColumn Width="GdsGridColumnWidth.TwoThirds" AdditionalCssClasses="print-main-column">
 
-                    @* TODO - add working link to full report to button *@
-                    <GdsButton AdditionalCssClasses="no-print" Text="View the complete report" />
+                    @if (CompleteReportUrl is not null)
+                    {
+                        <GdsButton IsSubmit="false" AdditionalCssClasses="no-print" Text="View the complete report" OnClick="@OpenCompleteReportAsync" />
+                    }
 
-                    @* TODO - add action buttons functionality once decided *@
                     <div class="govuk-button-group no-print">
                         <EditForm EditContext="_actionsEditContext">
                             <GdsErrorSummary />
@@ -44,9 +43,16 @@
                             {
                                 <GdsButton IsSubmit="false" PreventDoubleClick AdditionalCssClasses="govuk-button--secondary" Text="Acknowledge Report" OnClick="@AcknowledgeAsync" />
                             }
-                            <GdsButton IsSubmit="false" Text="Action 2" AdditionalCssClasses="govuk-button--secondary" />
-                            <GdsButton IsSubmit="false" Text="Action 3" AdditionalCssClasses="govuk-button--secondary" />
-                            <GdsButton IsSubmit="false" Text="Action 4" AdditionalCssClasses="govuk-button--secondary" />
+                            @if (_hasWriterPolicy && allowTriggerInvestigation)
+                            {
+                                <GdsButton IsSubmit="false" PreventDoubleClick AdditionalCssClasses="govuk-button--secondary" Text="Trigger Investigation" OnClick="@TriggerInvestigation" />
+                            }
+                            else if (_hasWriterPolicy && runningTriggerInvestigation)
+                            {
+                                <p class="govuk-tag--yellow govuk-body-l">
+                                    Investigation is being triggered...
+                                </p>
+                            }
                         </EditForm>
                     </div>
 
