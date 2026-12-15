@@ -3,6 +3,7 @@ using FloodOnlineReportingTool.Database.DbContexts;
 using FloodOnlineReportingTool.Database.Repositories;
 using Messaging;
 using Messaging.Consumers;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Azure;
 
@@ -19,6 +20,8 @@ builder.Services
 
 builder.Services.AddHostedService<OutboxWorker>();
 builder.Services.AddHostedService<InboxWorker>();
+
+builder.AddGovNotify();
 
 // add database
 string? databaseConnectionString = builder.Configuration.GetConnectionString("FloodReportingRiskManagement");

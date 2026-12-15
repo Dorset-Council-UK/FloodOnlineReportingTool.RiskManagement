@@ -2,19 +2,23 @@
 using FloodOnlineReportingTool.Contracts;
 using FloodOnlineReportingTool.Contracts.Topics;
 using FloodOnlineReportingTool.Database.Repositories;
+using Messaging.Options;
+using Microsoft.Extensions.Options;
 using System.Text.Json;
 
 namespace Messaging.Consumers;
 
 public sealed class FloodReportCreatedConsumer(
     ILogger<FloodReportCreatedConsumer> logger,
-    IConfiguration configuration,
-    IServiceScopeFactory scopeFactory
-    ) : IInboxConsumer
+    IServiceScopeFactory scopeFactory,
+    IOptions<MessagingOptions> messagingOptions
+) : IInboxConsumer
 {
+    private readonly MessagingOptions _options = messagingOptions.Value;
+
     public string ContractName => nameof(FloodReportCreated);
 
-    public string TopicName => $"{TopicNames.FloodReportCreated}{configuration["Messaging:TopicSuffix"]?.Trim()}";
+    public string TopicName => $"{TopicNames.FloodReportCreated}{_options.TopicSuffix?.Trim()}";
 
     public ServiceBusProcessorOptions ProcessorOptions => new()
     {
@@ -41,7 +45,7 @@ public sealed class FloodReportCreatedConsumer(
             // InboxWorker and Consumers are singletons, so we have to create a scope to our service
             await using var scope = scopeFactory.CreateAsyncScope();
             IActionLogRepository actionLogRepository = scope.ServiceProvider.GetRequiredService<IActionLogRepository>();
-            await actionLogRepository.CreateActionLog(message, args.CancellationToken);
+            await actionLogRepository.CreateActionLog(message, $"{_options.BaseUrl}{_options.PathBase}/report/details/{message.Reference}", args.CancellationToken);
 
             await args.CompleteMessageAsync(args.Message, args.CancellationToken);
 

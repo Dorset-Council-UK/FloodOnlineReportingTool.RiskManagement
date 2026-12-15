@@ -136,4 +136,37 @@ public sealed class OutboxWorker(
         string? suffix = configuration["Messaging:TopicSuffix"];
         return string.IsNullOrWhiteSpace(suffix) ? topicName : $"{topicName}{suffix}";
     }
+
+    //private async Task SendTestMessage(CancellationToken cancellationToken)
+    //{
+
+    //    // TODO: REMOVE THIS TEST CODE, make a test quick and dirty FloodReportCreated message
+    //    FloodReportCreated testFloodReportCreated = new("TEST-123", 11.11, 22.22, false, []);
+    //    GovNotifyMessage testGovNotifyMessage = new()
+    //    {
+    //        Id = Guid.NewGuid(),
+    //        Created = DateTimeOffset.UtcNow,
+    //        Status = MessageStatus.Pending,
+    //        MessageType = nameof(FloodReportCreated),
+    //        Message = JsonSerializer.Serialize(testFloodReportCreated, JsonSerializerOptions.Web),
+    //    };
+
+    //    ServiceBusMessage testMessage = new(testGovNotifyMessage)
+    //    {
+    //        ContentType = MediaTypeNames.Application.Json,
+    //        MessageId = testGovNotifyMessage.Id.ToString(),
+    //        Subject = testGovNotifyMessage.MessageType,
+    //        ApplicationProperties =
+    //        {
+    //            { "Priority", (int)testGovNotifyMessage.Priority },
+    //            { "Source", _source },
+    //            { "Environment", _environment },
+    //            { "MachineName", _machineName },
+    //        },
+    //    };
+
+
+    //    await using ServiceBusSender sender = serviceBusClient.CreateSender(TopicNames.FloodReportCreated);
+    //    await sender.SendMessageAsync(testMessage, cancellationToken);
+    //}
 }
