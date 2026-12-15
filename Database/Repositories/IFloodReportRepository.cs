@@ -5,5 +5,5 @@ namespace FloodOnlineReportingTool.Database.Repositories;
 
 public interface IFloodReportRepository
 {
-    Task<Result<FloodReportSourceStatusUpdateRequested>> TriggerInvestigation(string reference, Guid? currentRecordStatusID, CancellationToken cancellationToken);
+    Task<Result<FloodReportStatusUpdateRequested>> TriggerInvestigation(string reference, Guid? currentRecordStatusID, CancellationToken cancellationToken);
 }

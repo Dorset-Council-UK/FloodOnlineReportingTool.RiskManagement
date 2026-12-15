@@ -14,24 +14,24 @@ public class FloodReportRepository(
 {
     private readonly JsonSerializerOptions _jsonOptions = JsonSerializerOptions.Web;
 
-    public async Task<Result<FloodReportSourceStatusUpdateRequested>> TriggerInvestigation(string reference, Guid? currentRecordStatusID, CancellationToken cancellationToken)
+    public async Task<Result<FloodReportStatusUpdateRequested>> TriggerInvestigation(string reference, Guid? currentRecordStatusID, CancellationToken cancellationToken)
     {
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
 
-        var outMessage = new FloodReportSourceStatusUpdateRequested(reference,
-            string.Empty,
+        var outMessage = new FloodReportStatusUpdateRequested(reference,
             currentRecordStatusID ?? RecordStatusIds.Error,
             RecordStatusIds.ActionNeeded,
-            DateTimeOffset.UtcNow);
+            DateTimeOffset.UtcNow,
+            string.Empty);
         OutboxMessage outboxMessage = new()
         {
-            MessageType = nameof(FloodReportSourceStatusUpdateRequested),
+            MessageType = nameof(FloodReportStatusUpdateRequested),
             Message = JsonSerializer.Serialize(outMessage, _jsonOptions),
             Status = MessageStatus.Pending,
         };
         context.OutboxMessages.Add(outboxMessage);
         await context.SaveChangesAsync(cancellationToken);
 
-        return Result<FloodReportSourceStatusUpdateRequested>.Success(outMessage);
+        return Result<FloodReportStatusUpdateRequested>.Success(outMessage);
     }
 }
