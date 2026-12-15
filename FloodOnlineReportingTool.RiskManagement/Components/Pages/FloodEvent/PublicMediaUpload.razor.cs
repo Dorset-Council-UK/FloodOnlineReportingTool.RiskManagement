@@ -551,7 +551,7 @@ namespace FloodOnlineReportingTool.RiskManagement.Components.Pages.FloodEvent
 
             _validationMessageStore.Clear(_submissionField);
             _editContext.NotifyValidationStateChanged();
-            if (!_editContext.Validate())
+            if (!await _editContext.ValidateAsync())
             {
                 return;
             }

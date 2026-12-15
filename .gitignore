@@ -341,7 +341,20 @@ ASALocalRun/
 healthchecksdb
 
 # Project generated files
-**/js/app.js
-**/js/app.js.map
-**/css/app.css
-**/css/app.css.map
+# ignore generated JavaScript files in TypeScript projects
+**/Scripts/**/*.js
+**/wwwroot/js/**/*.js
+**/wwwroot/js/**/*.js.map
+**/wwwroot/js/*.js.LICENSE.txt
+# ignore generated css files
+**/wwwroot/css/**/*.css
+**/wwwroot/css/**/*.css.map
+**/wwwroot/css/**/*.png
+# ignore generated image files
+**/wwwroot/images/**/*.*
+# ignore our favicons
+**/wwwroot/favicons/*.*
+/FloodOnlineReportingTool.RiskManagement/wwwroot/images/ban.svg
+/FloodOnlineReportingTool.RiskManagement/wwwroot/images/file-preview.svg
+/FloodOnlineReportingTool.RiskManagement/wwwroot/images/logos/logo.webp
+/FloodOnlineReportingTool.RiskManagement/wwwroot/images/video-preview.svg

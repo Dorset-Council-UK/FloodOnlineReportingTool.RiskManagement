@@ -16,10 +16,15 @@ namespace FloodOnlineReportingTool.RiskManagement.Components;
 /// </summary>
 public partial class MiniMap : IAsyncDisposable
 {
+    private const long MaxGeometrySnapshotSize = 20 * 1024 * 1024;
+
     private static readonly JsonSerializerOptions GeoJsonSerializerOptions = new()
     {
         Converters = { new GeoJsonConverterFactory() }
     };
+
+    [Inject]
+    private ILogger<MiniMap> Logger { get; set; } = default!;
 
     [Inject]
     private IJSRuntime JS { get; set; } = default!;
@@ -79,12 +84,33 @@ public partial class MiniMap : IAsyncDisposable
     [Parameter]
     public EventCallback OnBecameVisible { get; set; }
 
+    /// <summary>
+    /// Enables polygon drawing, selection/editing, deletion, and GeoJSON import.
+    /// </summary>
+    [Parameter]
+    public bool EnableEditing { get; set; }
+
+    /// <summary>
+    /// Callback invoked with the current polygon FeatureCollection in British National Grid.
+    /// </summary>
+    [Parameter]
+    public EventCallback<string> OnGeometryChanged { get; set; }
+
+    /// <summary>
+    /// Callback invoked when an imported or edited geometry is invalid.
+    /// </summary>
+    [Parameter]
+    public EventCallback<string> OnGeometryError { get; set; }
+
     private readonly string _mapId = $"mini-map-{Guid.NewGuid():N}";
     private IJSObjectReference? _jsModule;
     private DotNetObjectReference<MiniMap>? _dotNetRef;
     private bool _mapInitialized;
     private bool _lastUseClustering;
+    private bool _skipNextEditingGeometrySync;
     private string? _lastParameterGeoJson;
+    private readonly CancellationTokenSource _cts = new();
+    private long _geometryChangeVersion;
 
     /// <inheritdoc />
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -105,20 +131,26 @@ public partial class MiniMap : IAsyncDisposable
         var jsPath = NavigationManager.ToAbsoluteUri("js/components/minimap.js").ToString();
         _jsModule = await JS.InvokeAsync<IJSObjectReference>("import", jsPath);
 
+        if (OnBecameVisible.HasDelegate || (EnableEditing && (OnGeometryChanged.HasDelegate || OnGeometryError.HasDelegate)))
+        {
+            _dotNetRef = DotNetObjectReference.Create(this);
+        }
+
         await _jsModule.InvokeVoidAsync("initMiniMap",
             _mapId,
             options.OsApiKey,
             attribution,
             bounds,
             wmsLayerConfigs,
-            UseClustering);
+            UseClustering,
+            EnableEditing,
+            _dotNetRef);
 
         _lastUseClustering = UseClustering;
         _mapInitialized = true;
 
-        if (OnBecameVisible.HasDelegate)
+        if (OnBecameVisible.HasDelegate && _dotNetRef is not null)
         {
-            _dotNetRef = DotNetObjectReference.Create(this);
             await _jsModule.InvokeVoidAsync("observeVisibility", _mapId, _dotNetRef, nameof(OnMapBecameVisible));
         }
 
@@ -145,6 +177,13 @@ public partial class MiniMap : IAsyncDisposable
         }
 
         var geoJson = GetGeoJson();
+        if (_skipNextEditingGeometrySync && EnableEditing)
+        {
+            _skipNextEditingGeometrySync = false;
+            _lastParameterGeoJson = geoJson;
+            return;
+        }
+
         if (string.Equals(geoJson, _lastParameterGeoJson, StringComparison.Ordinal))
         {
             return;
@@ -194,6 +233,76 @@ public partial class MiniMap : IAsyncDisposable
     }
 
     /// <summary>
+    /// Imports a WGS84 Polygon or MultiPolygon GeoJSON document into the editable map.
+    /// </summary>
+    public async Task ImportGeoJsonAsync(string geoJson)
+    {
+        if (_jsModule is null)
+        {
+            return;
+        }
+
+        await _jsModule.InvokeVoidAsync("importGeoJson", _mapId, geoJson);
+    }
+
+    /// <summary>
+    /// Receives the current edited geometry as a stream bounded to 20 MiB.
+    /// JavaScript owns the stream reference and releases it after this invocation completes.
+    /// </summary>
+    [JSInvokable]
+    public async Task OnMapGeometryChanged(IJSStreamReference geometryStream)
+    {
+        var version = ++_geometryChangeVersion;
+        var cancellationToken = _cts.Token;
+        string geoJson;
+        try
+        {
+            if (geometryStream.Length > MaxGeometrySnapshotSize)
+            {
+                Logger.LogWarning("The map geometry snapshot exceeds the {MaxSize} byte limit: {Size} bytes.",
+                    MaxGeometrySnapshotSize, geometryStream.Length);
+                await OnGeometryError.InvokeAsync("The combined map geometry exceeds 20 MiB. Please remove or simplify polygons.");
+                return;
+            }
+
+            await using var stream = await geometryStream.OpenReadStreamAsync(MaxGeometrySnapshotSize, cancellationToken);
+            using var reader = new StreamReader(stream);
+            geoJson = await reader.ReadToEndAsync(cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            Logger.LogDebug("The map geometry transfer was cancelled because the component was disposed.");
+            return;
+        }
+        catch (Exception ex) when (ex is IOException or JSException)
+        {
+            Logger.LogWarning(ex, "Unable to read the map geometry stream.");
+            if (version == _geometryChangeVersion && !cancellationToken.IsCancellationRequested)
+            {
+                await OnGeometryError.InvokeAsync("The map geometry could not be read. Please try again.");
+            }
+            return;
+        }
+
+        if (version != _geometryChangeVersion || cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+
+        _skipNextEditingGeometrySync = EnableEditing;
+        await OnGeometryChanged.InvokeAsync(geoJson);
+    }
+
+    /// <summary>
+    /// Receives an import or geometry validation error from JavaScript.
+    /// </summary>
+    [JSInvokable]
+    public async Task OnMapGeometryError(string message)
+    {
+        await OnGeometryError.InvokeAsync(message);
+    }
+
+    /// <summary>
     /// Programmatically updates the markers displayed on the map.
     /// </summary>
     /// <param name="markers">
@@ -227,6 +336,9 @@ public partial class MiniMap : IAsyncDisposable
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
+        await _cts.CancelAsync();
+        _cts.Dispose();
+
         if (_jsModule is not null)
         {
             try

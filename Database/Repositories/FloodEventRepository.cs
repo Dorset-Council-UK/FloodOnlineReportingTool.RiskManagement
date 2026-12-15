@@ -6,7 +6,9 @@ using FloodOnlineReportingTool.Database.Models.FloodEvents;
 using FloodOnlineReportingTool.Database.Models.Lookups;
 using FloodOnlineReportingTool.Database.Models.Messaging;
 using FloodOnlineReportingTool.Database.Models.ResultModels;
+using FloodOnlineReportingTool.Database.Models.SavedSearches;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using System.Data;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -16,7 +18,9 @@ namespace FloodOnlineReportingTool.Database.Repositories;
 public class FloodEventRepository(
     IDbContextFactory<RiskManagementDbContext> contextFactory,
     IEventLogRepository eventLogRepository,
-    ISavedSearchRepository savedSearchRepository
+    ISavedSearchRepository savedSearchRepository,
+    ILinkedFloodReportResolver linkedFloodReportResolver,
+    ILogger<FloodEventRepository> logger
 ) : IFloodEventRepository
 {
     private readonly JsonSerializerOptions _jsonOptions = JsonSerializerOptions.Web;
@@ -76,6 +80,7 @@ public class FloodEventRepository(
             && linkedSavedSearch.FloodSources.Count > 0)
         {
             context.FloodEvents.Add(floodEvent);
+            var linkedFloodReports = await GetLinkedFloodReportReferences(linkedSavedSearch, cancellationToken);
 
             // Send a message to trigger the FloodEventCreated message
             var outMessage = new FloodEventCreated(
@@ -89,7 +94,7 @@ public class FloodEventRepository(
             [.. linkedSavedSearch.FloodSources],
             [.. linkedSavedSearch.LimitByOrganisation],
             [.. linkedSavedSearch.LimitByStatus],
-            []
+            linkedFloodReports
             );
             OutboxMessage outboxMessage = new()
             {
@@ -139,6 +144,7 @@ public class FloodEventRepository(
             && linkedSavedSearch.FloodSources.Count > 0
             )
         {
+            var linkedFloodReports = await GetLinkedFloodReportReferences(linkedSavedSearch, cancellationToken);
             updatedFloodEvent = existingFloodEvent with
             {
                 // Id
@@ -168,6 +174,7 @@ public class FloodEventRepository(
                 StatusNote = floodEvent.StatusNote,
             };
 
+            var investigationStatusChanged = existingFloodEvent.InvestigationStatus != floodEvent.InvestigationStatus;
             context.FloodEvents.Update(updatedFloodEvent);
 
             // Send a message to trigger the FloodEventUpdated message
@@ -182,7 +189,7 @@ public class FloodEventRepository(
                 [.. linkedSavedSearch.FloodSources],
                 [.. linkedSavedSearch.LimitByOrganisation],
                 [.. linkedSavedSearch.LimitByStatus],
-                [],
+                linkedFloodReports,
                 null
              );
             OutboxMessage outboxMessage = new()
@@ -193,6 +200,19 @@ public class FloodEventRepository(
             };
             context.OutboxMessages.Add(outboxMessage);
             await context.SaveChangesAsync(cancellationToken);
+
+            if (investigationStatusChanged && floodEvent.InvestigationStatus == Section19StatusIds.Section19Required)
+            {
+                var createEventLogResult = await eventLogRepository.CreateEventLogForFloodEvent(
+                    floodEventId,
+                    Models.Enums.ActionEventTypes.TriggerInvestigation,
+                    cancellationToken);
+
+                if (!createEventLogResult.IsSuccess)
+                {
+                    return Result<FloodEvent?>.Failure(createEventLogResult.Errors);
+                }
+            }
         }
         else
         {
@@ -201,6 +221,127 @@ public class FloodEventRepository(
 
         // update event log?
         return Result<FloodEvent?>.Success(updatedFloodEvent);
+    }
+
+    public async Task<bool> UpdateRecordStatus(Guid floodEventId, Guid status, CancellationToken cancellationToken)
+    {
+        var result = await UpdateStatusAsync(
+            floodEventId,
+            status,
+            floodEvent => floodEvent.RecordStatus,
+            (floodEvent, newStatus) => floodEvent.RecordStatus = newStatus,
+            cancellationToken);
+
+        return result.IsSuccess;
+    }
+
+    public async Task<bool> UpdateFloodStatus(Guid floodEventId, Guid status, CancellationToken cancellationToken)
+    {
+        var result = await UpdateStatusAsync(
+            floodEventId,
+            status,
+            floodEvent => floodEvent.FloodStatus,
+            (floodEvent, newStatus) => floodEvent.FloodStatus = newStatus,
+            cancellationToken);
+
+        return result.IsSuccess;
+    }
+
+    public async Task<bool> UpdateInvestigationStatus(Guid floodEventId, Guid status, CancellationToken cancellationToken)
+    {
+        var result = await UpdateStatusAsync(
+            floodEventId,
+            status,
+            floodEvent => floodEvent.InvestigationStatus,
+            (floodEvent, newStatus) => floodEvent.InvestigationStatus = newStatus,
+            cancellationToken);
+
+        if (!result.IsSuccess || !result.StatusChanged)
+        {
+            return result.IsSuccess;
+        }
+
+        if (status == Section19StatusIds.Section19Required)
+        {
+            var createEventLogResult = await eventLogRepository.CreateEventLogForFloodEvent(
+                floodEventId,
+                Models.Enums.ActionEventTypes.TriggerInvestigation,
+                cancellationToken);
+
+            if (!createEventLogResult.IsSuccess)
+            {
+                logger.LogWarning(
+                    "Flood event status was saved, but the Section 19 investigation event log could not be created for flood event {FloodEventId}: {Errors}",
+                    floodEventId,
+                    string.Join("; ", createEventLogResult.Errors));
+            }
+        }
+
+        return true;
+    }
+
+    private async Task<(bool IsSuccess, bool StatusChanged)> UpdateStatusAsync(
+        Guid floodEventId,
+        Guid status,
+        Func<FloodEvent, Guid> getCurrentStatus,
+        Action<FloodEvent, Guid> setStatus,
+        CancellationToken cancellationToken)
+    {
+        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+
+        var existingFloodEvent = await context.FloodEvents
+            .IgnoreAutoIncludes()
+            .FirstOrDefaultAsync(fe => fe.Id == floodEventId, cancellationToken);
+
+        if (existingFloodEvent is null)
+        {
+            return (false, false);
+        }
+
+        var statusChanged = getCurrentStatus(existingFloodEvent) != status;
+        if (!statusChanged)
+        {
+            return (true, false);
+        }
+
+        setStatus(existingFloodEvent, status);
+
+        var linkedSavedSearch = await savedSearchRepository.Get(existingFloodEvent.SavedSearchId, cancellationToken);
+        if (linkedSavedSearch is not null
+            && linkedSavedSearch.ResultsFrom is not null
+            && linkedSavedSearch.ResultsTo is not null
+            && linkedSavedSearch.FloodSources.Count > 0)
+        {
+            var linkedFloodReports = await GetLinkedFloodReportReferences(linkedSavedSearch, cancellationToken);
+            var outMessage = new FloodEventUpdated(
+                linkedSavedSearch.Reference,
+                linkedSavedSearch.SearchTitle,
+                existingFloodEvent.RecordStatus,
+                existingFloodEvent.FloodStatus,
+                existingFloodEvent.InvestigationStatus,
+                linkedSavedSearch.ResultsFrom.Value,
+                linkedSavedSearch.ResultsTo.Value,
+                [.. linkedSavedSearch.FloodSources],
+                [.. linkedSavedSearch.LimitByOrganisation],
+                [.. linkedSavedSearch.LimitByStatus],
+                linkedFloodReports,
+                null);
+
+            context.OutboxMessages.Add(new OutboxMessage
+            {
+                MessageType = nameof(FloodEventUpdated),
+                Message = JsonSerializer.Serialize(outMessage, _jsonOptions),
+                Status = MessageStatus.Pending,
+            });
+        }
+
+        await context.SaveChangesAsync(cancellationToken);
+        return (true, true);
+    }
+
+    private async Task<IReadOnlyCollection<string>> GetLinkedFloodReportReferences(SavedSearch savedSearch, CancellationToken cancellationToken)
+    {
+        return await linkedFloodReportResolver.GetLinkedFloodReportReferences(savedSearch, cancellationToken);
     }
 
     public async Task<(bool IsSuccess, string? MediaReference)> CreateMediaUrl(Guid floodEventId, DateTimeOffset mediaExpiry, CancellationToken cancellationToken)
@@ -398,5 +539,69 @@ public class FloodEventRepository(
             .Where(fe => fe.CreatedAt >= now.AddDays(-30) && fe.CreatedAt <= now)
             .OrderByDescending(fe => fe.CreatedAt)
             .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IList<FloodEvent>> GetOverlapping(SavedSearch searchCriteria, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(searchCriteria);
+
+        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+
+        // SQL query (Multiple Where = AND queries)
+        var query = context.FloodEvents
+            .AsNoTracking()
+            .IgnoreAutoIncludes()
+            .Include(fe => fe.SavedSearch)
+            .Where(fe => fe.SavedSearch.Id != searchCriteria.Id && fe.SavedSearch.Reference != searchCriteria.Reference); // exclude the current search's own flood event
+
+        // Dates partially or fully overlap
+        if (searchCriteria.ResultsFrom is not null)
+        {
+            var from = searchCriteria.ResultsFrom.Value;
+            query = query.Where(fe => fe.SavedSearch.ResultsTo == null || fe.SavedSearch.ResultsTo >= from);
+        }
+
+        if (searchCriteria.ResultsTo is not null)
+        {
+            var to = searchCriteria.ResultsTo.Value;
+            query = query.Where(fe => fe.SavedSearch.ResultsFrom == null || fe.SavedSearch.ResultsFrom <= to);
+        }
+
+        // Geometry partially or fully overlaps (interiors intersect, only touching boundaries is not an overlap)
+        if (searchCriteria.Geom is not null)
+        {
+            var geom = searchCriteria.Geom;
+            query = query.Where(fe => fe.SavedSearch.Geom == null || (fe.SavedSearch.Geom.Intersects(geom) && !fe.SavedSearch.Geom.Touches(geom)));
+        }
+
+        var results = await query
+            .OrderByDescending(fe => fe.CreatedAt)
+            .ToListAsync(cancellationToken);
+
+        // EF Core does not pass database nulls through the collection value converter.
+        for (var i = 0; i < results.Count; i++)
+        {
+            var floodEvent = results[i];
+            if (floodEvent.SavedSearch.FloodSources is null)
+            {
+                results[i] = floodEvent with
+                {
+                    SavedSearch = floodEvent.SavedSearch with { FloodSources = [] }
+                };
+            }
+        }
+
+        var searchSources = searchCriteria.FloodSources ?? [];
+        if (searchSources.Count == 0)
+        {
+            return results;
+        }
+
+        // An event with no specified sources matches any search source.
+        var overlappingEvents = results.Where(floodEvent =>
+            floodEvent.SavedSearch.FloodSources.Count == 0 ||
+            floodEvent.SavedSearch.FloodSources.Intersect(searchSources).Any());
+
+        return overlappingEvents.ToList();
     }
 }

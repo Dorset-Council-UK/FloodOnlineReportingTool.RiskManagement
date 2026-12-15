@@ -123,4 +123,10 @@ public class CommonRepository(IDbContextFactory<RiskManagementDbContext> context
         }
         return statuses;
     }
+
+    public async Task<IList<TeamEmail>> GetAllEmails(CancellationToken ct)
+    {
+        await using var context = await contextFactory.CreateDbContextAsync(ct);
+        return await context.TeamEmails.ToListAsync(ct);
+    }
 }

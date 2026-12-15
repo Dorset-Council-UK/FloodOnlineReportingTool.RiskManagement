@@ -25,17 +25,16 @@
         }
         else if (!_isLoading && ViewModel is not null)
         {
-            var firstSource = ViewModel.SourceRecords?.FirstOrDefault();
-
             <GdsHeading Level="1">Flood report @ViewModel.Reference</GdsHeading>
 
             <GdsGridRow AdditionalCssClasses="govuk-!-margin-bottom-2">
                 <GdsGridColumn Width="GdsGridColumnWidth.TwoThirds" AdditionalCssClasses="print-main-column">
 
-                    @* TODO - reanable button once link to full report is working *@
-                    <GdsButton disabled aria-disabled="true" AdditionalCssClasses="no-print" Text="View the complete report" />
+                    @if (CompleteReportUrl is not null)
+                    {
+                        <GdsButton IsSubmit="false" AdditionalCssClasses="no-print" Text="View the complete report" OnClick="@OpenCompleteReportAsync" />
+                    }
 
-                    @* TODO - add action buttons functionality once decided *@
                     <div class="govuk-button-group no-print">
                         <EditForm EditContext="_actionsEditContext">
                             <GdsErrorSummary />
@@ -43,6 +42,16 @@
                             @if (AcknowledgeAction is not null)
                             {
                                 <GdsButton IsSubmit="false" PreventDoubleClick AdditionalCssClasses="govuk-button--secondary" Text="Acknowledge Report" OnClick="@AcknowledgeAsync" />
+                            }
+                            @if (_hasWriterPolicy && allowTriggerInvestigation)
+                            {
+                                <GdsButton IsSubmit="false" PreventDoubleClick AdditionalCssClasses="govuk-button--secondary" Text="Trigger Investigation" OnClick="@TriggerInvestigation" />
+                            }
+                            else if (_hasWriterPolicy && runningTriggerInvestigation)
+                            {
+                                <p class="govuk-tag--yellow govuk-body-l">
+                                    Investigation is being triggered...
+                                </p>
                             }
                         </EditForm>
                     </div>

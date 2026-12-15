@@ -9,7 +9,7 @@
 <AuthorizeView Policy="@PolicyNames.Reader" Context="authContext">
     <Authorized>
         <EditForm EditContext="editContext" OnSubmit="OnSubmit" FormName="CreateSearch">
-            <FluentValidationValidator />
+            <FluentValidator />
             <GdsErrorSummary />
 
             <GdsFormGroup>

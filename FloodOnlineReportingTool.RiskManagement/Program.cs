@@ -37,6 +37,8 @@ builder.Services
 // Add all the validation rules
 builder.Services.AddValidatorsFromAssembly(typeof(Program).Assembly);
 
+builder.AddGovNotify();
+
 var app = builder.Build();
 
 app.UsePathBase($"/{riskManagementOptions?.PathBase}");
@@ -50,7 +52,7 @@ if (builder.Environment.IsDevelopment())
 }
 else
 {
-    app.UseExceptionHandler("Error", createScopeForErrors: true);
+    app.UseExceptionHandler("/Error", createScopeForErrors: true);
     app.UseHsts();
 }
 

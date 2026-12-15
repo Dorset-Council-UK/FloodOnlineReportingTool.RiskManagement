@@ -97,7 +97,7 @@ public partial class SelectPostcode(
 
     private async Task OnSubmit()
     {
-        if (_editContext.Validate())
+        if (await _editContext.ValidateAsync())
         {
             await OnValidSubmit();
         }

@@ -8,6 +8,8 @@ using Microsoft.Extensions.Azure;
 
 var builder = Host.CreateApplicationBuilder(args);
 
+builder.AddKeyVaults();
+
 builder.Services
     .AddScoped<IActionLogRepository, ActionLogRepository>();
 

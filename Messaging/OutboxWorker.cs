@@ -129,6 +129,7 @@ public sealed class OutboxWorker(
             nameof(FloodEventUpdated) => TopicNames.FloodEventUpdated,
             nameof(FloodEventActionRequest) => TopicNames.FloodEventActionRequest,
             nameof(FloodReportSourceVerifyContact) => TopicNames.FloodReportSourceVerifyContact,
+            nameof(FloodReportStatusUpdateRequested) => TopicNames.FloodReportStatusUpdateRequested,
             _ => throw new NotSupportedException($"Message type {messageType} is not supported."),
         };
 
