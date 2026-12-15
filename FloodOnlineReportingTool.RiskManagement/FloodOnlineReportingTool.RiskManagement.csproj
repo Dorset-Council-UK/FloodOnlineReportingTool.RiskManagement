@@ -21,7 +21,6 @@
 		<PackageReference Include="Dorset-Council-UK.GdsBlazorComponents" Version="4.3.0" />
 		<PackageReference Include="FluentValidation" Version="12.2.0" />
 		<PackageReference Include="FluentValidation.DependencyInjectionExtensions" Version="12.2.0" />
-		<PackageReference Include="GovukNotify" Version="8.2.0" />
 		<PackageReference Include="Humanizer.Core" Version="3.0.10" />
 		<PackageReference Include="Meziantou.Analyzer" Version="3.0.344">
 		  <PrivateAssets>all</PrivateAssets>
