@@ -11,7 +11,7 @@ public interface IActionLogRepository
     /// Creates an action log from the FloodReportCreated message contract.
     /// </summary>
     /// <returns>A result pattern with the created action log, or a list of errors.</returns>
-    Task<Result<ActionLog>> CreateActionLog(FloodReportCreated incomingAction, CancellationToken ct);
+    Task<Result<ActionLog>> CreateActionLog(FloodReportCreated incomingAction, string recordUrl, CancellationToken ct);
 
     Task<int> GetActionCountForUser(CancellationToken ct);
     Task<int> GetPropertyCountForUser(CancellationToken ct);
