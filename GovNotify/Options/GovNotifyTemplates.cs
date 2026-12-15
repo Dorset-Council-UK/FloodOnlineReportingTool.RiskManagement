@@ -19,4 +19,14 @@ public sealed class GovNotifyTemplates
     ///     <para>This template is used to notify the team when a new flood report is created</para>
     /// </summary>
     public string? NewFloodReportTeam { get; init; }
+
+
+
+
+
+    /// <summary>
+    ///     <para>GovNotify template Id under ? > ?. Name: ?.</para>
+    ///     <para>This template is used to let the contact know that their details have been removed.</para>
+    /// </summary>
+    public string? ConfirmContactDeleted { get; init; }
 }

@@ -1,4 +1,5 @@
 ﻿using FloodOnlineReportingTool.GovNotify.Exceptions;
+using FloodOnlineReportingTool.GovNotify.Models;
 using FloodOnlineReportingTool.GovNotify.Options;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -9,7 +10,6 @@ namespace FloodOnlineReportingTool.GovNotify.Services;
 public sealed class GovNotifyClient(
     ILogger<GovNotifyClient> logger,
     IOptions<GovNotifyOptions> options,
-    IWebHostEnvironment environment,
     NotificationClient notificationClient
 ) : IGovNotifyClient
 {
@@ -32,7 +32,7 @@ public sealed class GovNotifyClient(
         return response.id;
     }
 
-    public async Task<string> SendNewFloodEventTeamNotification(string emailAddress, string eventReference, string eventUrl, string eventTitle, string eventStatus)
+    public async Task<string> SendNewFloodEventTeamNotification(string emailAddress, bool fromDevelopment, string eventReference, string eventUrl, string eventTitle, string eventStatus)
     {
         var templateId = _govNotifyOptions.Templates?.NewFloodEventTeam
             ?? throw new GovNotifyConfigurationException($"Missing Gov Notify template for {nameof(GovNotifyTemplates.NewFloodEventTeam)}");
@@ -40,7 +40,7 @@ public sealed class GovNotifyClient(
         Dictionary<string, dynamic> personalisation = new(StringComparer.CurrentCulture)
         {
             { "event_reference", eventReference },
-            { "from_development", environment.IsDevelopment() },
+            { "from_development", fromDevelopment },
             { "event_url", eventUrl },
             { "event_title", eventTitle },
             { "event_status", eventStatus },
@@ -48,7 +48,7 @@ public sealed class GovNotifyClient(
         return await SendEmail(emailAddress, templateId, personalisation);
     }
 
-    public Task<string> SendNewFloodEventYoursNotification(string emailAddress, string eventReference, string displayName, string eventUrl)
+    public Task<string> SendNewFloodEventYoursNotification(string emailAddress, bool fromDevelopment, string eventReference, string displayName, string eventUrl)
     {
         var templateId = _govNotifyOptions.Templates?.NewFloodEventYours
             ?? throw new GovNotifyConfigurationException($"Missing Gov Notify template for {nameof(GovNotifyTemplates.NewFloodEventYours)}");
@@ -56,23 +56,43 @@ public sealed class GovNotifyClient(
         Dictionary<string, dynamic> personalisation = new(StringComparer.CurrentCulture)
         {
             { "event_reference", eventReference },
-            { "from_development", environment.IsDevelopment() },
+            { "from_development", fromDevelopment },
             { "display_name", displayName },
             { "event_url", eventUrl },
         };
         return SendEmail(emailAddress, templateId, personalisation);
     }
 
-    public Task<string> SendNewFloodReportTeamNotification(string emailAddress, string recordReference, string recordUrl)
+    public Task<string> SendNewFloodReportTeamNotification(NewFloodReportTeamNotification message)
     {
         var templateId = _govNotifyOptions.Templates?.NewFloodReportTeam
             ?? throw new GovNotifyConfigurationException($"Missing Gov Notify template for {nameof(GovNotifyTemplates.NewFloodReportTeam)}");
 
         Dictionary<string, dynamic> personalisation = new(StringComparer.CurrentCulture)
         {
-            { "record_reference", recordReference },
-            { "from_development", environment.IsDevelopment() },
-            { "record_url", recordUrl },
+            { "record_reference", message.RecordReference },
+            { "from_development", message.FromDevelopment },
+            { "record_url", message.RecordUrl },
+        };
+        return SendEmail(message.EmailAddress, templateId, personalisation);
+    }
+
+
+
+
+
+
+    public Task<string> SendContactDeletedNotification(string emailAddress, bool fromDevelopment, string contactType, string contactEmail, string contactDisplayName, string recordReference)
+    {
+        var templateId = _govNotifyOptions.Templates?.ConfirmContactDeleted
+            ?? throw new GovNotifyConfigurationException($"Missing Gov Notify template for {nameof(GovNotifyTemplates.ConfirmContactDeleted)}");
+
+        Dictionary<string, dynamic> personalisation = new(StringComparer.CurrentCulture)
+        {
+            { "from_development", fromDevelopment },
+            { "recordReference", recordReference },
+            { "contactDisplayName", contactDisplayName },
+            { "contactType", contactType },
         };
         return SendEmail(emailAddress, templateId, personalisation);
     }
