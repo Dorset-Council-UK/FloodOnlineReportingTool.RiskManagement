@@ -32,39 +32,44 @@ public sealed class GovNotifyClient(
         return response.id;
     }
 
-    public async Task<string> SendNewFloodEventTeamNotification(string emailAddress, bool fromDevelopment, string eventReference, string eventUrl, string eventTitle, string eventStatus)
+    public async Task<string> SendNewFloodEventTeamNotification(NewFloodEventTeamNotification message)
     {
+        // This notification is to tell responsible teams that a new flood event has been created.
+        // It is sent to the team email address.
         var templateId = _govNotifyOptions.Templates?.NewFloodEventTeam
             ?? throw new GovNotifyConfigurationException($"Missing Gov Notify template for {nameof(GovNotifyTemplates.NewFloodEventTeam)}");
 
         Dictionary<string, dynamic> personalisation = new(StringComparer.CurrentCulture)
         {
-            { "event_reference", eventReference },
-            { "from_development", fromDevelopment },
-            { "event_url", eventUrl },
-            { "event_title", eventTitle },
-            { "event_status", eventStatus },
+            { "event_reference", message.EventReference },
+            { "from_development", message.FromDevelopment },
+            { "event_url", message.EventUrl },
+            { "event_title", message.EventTitle },
+            { "event_status", message.EventStatus },
         };
-        return await SendEmail(emailAddress, templateId, personalisation);
+        return await SendEmail(message.EmailAddress, templateId, personalisation);
     }
 
-    public Task<string> SendNewFloodEventYoursNotification(string emailAddress, bool fromDevelopment, string eventReference, string displayName, string eventUrl)
+    public Task<string> SendNewFloodEventYoursNotification(NewFloodEventYoursNotification message)
     {
+        // This notification is for the user that created the flood event. 
         var templateId = _govNotifyOptions.Templates?.NewFloodEventYours
             ?? throw new GovNotifyConfigurationException($"Missing Gov Notify template for {nameof(GovNotifyTemplates.NewFloodEventYours)}");
 
         Dictionary<string, dynamic> personalisation = new(StringComparer.CurrentCulture)
         {
-            { "event_reference", eventReference },
-            { "from_development", fromDevelopment },
-            { "display_name", displayName },
-            { "event_url", eventUrl },
+            { "event_reference", message.EventReference },
+            { "from_development", message.FromDevelopment },
+            { "display_name", message.DisplayName },
+            { "event_url", message.EventUrl },
         };
-        return SendEmail(emailAddress, templateId, personalisation);
+        return SendEmail(message.EmailAddress, templateId, personalisation);
     }
 
     public Task<string> SendNewFloodReportTeamNotification(NewFloodReportTeamNotification message)
     {
+        // This notification is to tell responsible teams that a new flood report has been created.
+        // It is sent to the team email address.
         var templateId = _govNotifyOptions.Templates?.NewFloodReportTeam
             ?? throw new GovNotifyConfigurationException($"Missing Gov Notify template for {nameof(GovNotifyTemplates.NewFloodReportTeam)}");
 
@@ -75,25 +80,5 @@ public sealed class GovNotifyClient(
             { "record_url", message.RecordUrl },
         };
         return SendEmail(message.EmailAddress, templateId, personalisation);
-    }
-
-
-
-
-
-
-    public Task<string> SendContactDeletedNotification(string emailAddress, bool fromDevelopment, string contactType, string contactEmail, string contactDisplayName, string recordReference)
-    {
-        var templateId = _govNotifyOptions.Templates?.ConfirmContactDeleted
-            ?? throw new GovNotifyConfigurationException($"Missing Gov Notify template for {nameof(GovNotifyTemplates.ConfirmContactDeleted)}");
-
-        Dictionary<string, dynamic> personalisation = new(StringComparer.CurrentCulture)
-        {
-            { "from_development", fromDevelopment },
-            { "recordReference", recordReference },
-            { "contactDisplayName", contactDisplayName },
-            { "contactType", contactType },
-        };
-        return SendEmail(emailAddress, templateId, personalisation);
     }
 }

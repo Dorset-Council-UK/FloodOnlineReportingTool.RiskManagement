@@ -38,63 +38,7 @@ public sealed class NotifyWorker(
 
             try
             {
-                // get the pending notification messages
-                await using var scope = serviceProvider.CreateAsyncScope();
-                var riskManagementDbContext = scope.ServiceProvider.GetRequiredService<RiskManagementDbContext>();
-                List<GovNotifyMessage> pendingMessages = await riskManagementDbContext.GovNotifyMessages
-                    .Where(m => m.Status == MessageStatus.Pending)
-                    .OrderByDescending(m => m.Priority)
-                    .ThenBy(m => m.Created) // FIFO processing
-                    .Take(BatchSize)
-                    .ToListAsync(cancellationToken);
-
-                if (pendingMessages.Count == 0)
-                {
-                    logger.LogDebug("No pending notification messages");
-                    continue;
-                }
-
-                logger.LogInformation("Processing {MessageCount} notification message(s)", pendingMessages.Count);
-
-                foreach (var notificationMessage in pendingMessages)
-                {
-                    try
-                    {
-                        string templateName = GetTemplateName(notificationMessage.MessageType);
-
-                        if (string.Equals(templateName, GetTemplateName(nameof(NewFloodReportTeamNotification)), StringComparison.OrdinalIgnoreCase))
-                        {
-
-                            var message = JsonSerializer.Deserialize<NewFloodReportTeamNotification>(notificationMessage.Message, _jsonOptions);
-
-                            if (message == null)
-                            {
-                                throw new InvalidOperationException("Unable to process this notification.");
-                            }
-
-                            var govNotifyClient = scope.ServiceProvider.GetRequiredService<IGovNotifyClient>();
-                            var result = await govNotifyClient.SendNewFloodReportTeamNotification(
-                                message
-                                );
-
-                            notificationMessage.Status = MessageStatus.Processed;
-                            notificationMessage.Delivered = DateTimeOffset.UtcNow;
-
-                            logger.LogInformation("Sent notification message {MessageId} to notification template {TemplateName}", notificationMessage.Id, notificationMessage.MessageType);
-                        }
-                        
-                    }
-                    catch (Exception ex) when (ex is not OperationCanceledException)
-                    {
-                        notificationMessage.Status = MessageStatus.Failed;
-                        notificationMessage.ErrorReason = ex.Message;
-
-                        activity?.AddException(ex);
-                        logger.LogError(ex, "Failed to send notification message {MessageId}", notificationMessage.Id);
-                    }
-                }
-
-                await riskManagementDbContext.SaveChangesAsync(cancellationToken);
+                await ProcessBatchAsync(activity, cancellationToken);
             }
             catch (OperationCanceledException)
             {
@@ -111,14 +55,132 @@ public sealed class NotifyWorker(
         logger.LogInformation("Notification worker stopping...");
     }
 
+    private async Task ProcessBatchAsync(Activity? activity, CancellationToken cancellationToken)
+    {
+        await using var scope = serviceProvider.CreateAsyncScope();
+        var riskManagementDbContext = scope.ServiceProvider.GetRequiredService<RiskManagementDbContext>();
+        List<GovNotifyMessage> pendingMessages = await riskManagementDbContext.GovNotifyMessages
+            .Where(m => m.Status == MessageStatus.Pending)
+            .OrderByDescending(m => m.Priority)
+            .ThenBy(m => m.Created) // FIFO processing
+            .Take(BatchSize)
+            .ToListAsync(cancellationToken);
+
+        if (pendingMessages.Count == 0)
+        {
+            logger.LogDebug("No pending notification messages");
+            return;
+        }
+
+        logger.LogInformation("Processing {MessageCount} notification message(s)", pendingMessages.Count);
+
+        foreach (var notificationMessage in pendingMessages)
+        {
+            await ProcessNotificationAsync(notificationMessage, scope.ServiceProvider, activity);
+        }
+
+        await riskManagementDbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task ProcessNotificationAsync(GovNotifyMessage notificationMessage, IServiceProvider scopedServices, Activity? activity)
+    {
+        try
+        {
+            string templateName = GetTemplateName(notificationMessage.MessageType);
+            var govNotifyClient = scopedServices.GetRequiredService<IGovNotifyClient>();
+
+            switch (templateName)
+            {
+                case nameof(NewFloodReportTeamNotification):
+                    await SendNewFloodReportTeamNotification(notificationMessage, govNotifyClient);
+                    break;
+                case nameof(NewFloodEventTeamNotification):
+                    await SendNewFloodEventTeamNotification(notificationMessage, govNotifyClient);
+                    break;
+                case nameof(NewFloodEventYoursNotification):
+                    await SendNewFloodEventYoursNotification(notificationMessage, govNotifyClient);
+                    break;
+                default:
+                    throw new NotSupportedException($"Notification type {notificationMessage.MessageType} is not supported.");
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            notificationMessage.Status = MessageStatus.Failed;
+            notificationMessage.ErrorReason = ex.Message;
+
+            activity?.AddException(ex);
+            logger.LogError(ex, "Failed to send notification message {MessageId}", notificationMessage.Id);
+        }
+    }
+
     private string GetTemplateName(string messageType)
     {
         var templateName = messageType switch
         {
             nameof(NewFloodReportTeamNotification) => "NewFloodReportTeamNotification",
+            nameof(NewFloodEventTeamNotification) => "NewFloodEventTeamNotification",
+            nameof(NewFloodEventYoursNotification) => "NewFloodEventYoursNotification",
             _ => throw new NotSupportedException($"Notification type {messageType} is not supported."),
         };
 
         return templateName;
+    }
+
+    private async Task SendNewFloodReportTeamNotification(
+    GovNotifyMessage notificationMessage,
+    IGovNotifyClient govNotifyClient)
+    {
+        var message = JsonSerializer.Deserialize<NewFloodReportTeamNotification>(
+            notificationMessage.Message,
+            _jsonOptions)
+            ?? throw new InvalidOperationException("Unable to process this notification.");
+
+        await govNotifyClient.SendNewFloodReportTeamNotification(message);
+
+        notificationMessage.Status = MessageStatus.Processed;
+        notificationMessage.Delivered = DateTimeOffset.UtcNow;
+
+        logger.LogInformation(
+            "Sent notification message {MessageId} for new flood report",
+            notificationMessage.Id);
+    }
+
+    private async Task SendNewFloodEventTeamNotification(
+    GovNotifyMessage notificationMessage,
+    IGovNotifyClient govNotifyClient)
+    {
+        var message = JsonSerializer.Deserialize<NewFloodEventTeamNotification>(
+            notificationMessage.Message,
+            _jsonOptions)
+            ?? throw new InvalidOperationException("Unable to process this notification.");
+
+        await govNotifyClient.SendNewFloodEventTeamNotification(message);
+
+        notificationMessage.Status = MessageStatus.Processed;
+        notificationMessage.Delivered = DateTimeOffset.UtcNow;
+
+        logger.LogInformation(
+            "Sent notification message {MessageId} for new flood event",
+            notificationMessage.Id);
+    }
+
+    private async Task SendNewFloodEventYoursNotification(
+    GovNotifyMessage notificationMessage,
+    IGovNotifyClient govNotifyClient)
+    {
+        var message = JsonSerializer.Deserialize<NewFloodEventYoursNotification>(
+            notificationMessage.Message,
+            _jsonOptions)
+            ?? throw new InvalidOperationException("Unable to process this notification.");
+
+        await govNotifyClient.SendNewFloodEventYoursNotification(message);
+
+        notificationMessage.Status = MessageStatus.Processed;
+        notificationMessage.Delivered = DateTimeOffset.UtcNow;
+
+        logger.LogInformation(
+            "Sent notification message {MessageId} for new flood event the user created",
+            notificationMessage.Id);
     }
 }
