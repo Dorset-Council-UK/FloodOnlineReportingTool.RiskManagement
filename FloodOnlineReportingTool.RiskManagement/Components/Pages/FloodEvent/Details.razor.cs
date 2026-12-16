@@ -207,7 +207,8 @@ public partial class Details(
         }
         else
         {
-            var createResult = await floodEventRepository.Create(newFloodEvent, _cts.Token);
+            var eventBaseUrl = navigationManager.BaseUri.TrimEnd('/') + EventPages.View.Url;
+            var createResult = await floodEventRepository.Create(newFloodEvent, eventBaseUrl, _cts.Token);
             if (!createResult.IsSuccess)
             {
                 foreach (var error in createResult.Errors)

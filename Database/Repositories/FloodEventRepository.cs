@@ -7,7 +7,9 @@ using FloodOnlineReportingTool.Database.Models.Lookups;
 using FloodOnlineReportingTool.Database.Models.Messaging;
 using FloodOnlineReportingTool.Database.Models.ResultModels;
 using FloodOnlineReportingTool.Database.Models.SavedSearches;
+using FloodOnlineReportingTool.GovNotify.Models;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using System.Data;
 using System.Security.Cryptography;
@@ -19,6 +21,8 @@ public class FloodEventRepository(
     IDbContextFactory<RiskManagementDbContext> contextFactory,
     IEventLogRepository eventLogRepository,
     ISavedSearchRepository savedSearchRepository,
+    ICommonRepository commonRepository,
+    IHostEnvironment environment,
     ILinkedFloodReportResolver linkedFloodReportResolver,
     ILogger<FloodEventRepository> logger
 ) : IFloodEventRepository
@@ -59,7 +63,7 @@ public class FloodEventRepository(
             .AnyAsync(fe => fe.Id == floodEventId, cancellationToken);
     }
 
-    public async Task<Result<FloodEvent?>> Create(FloodEvent floodEvent, CancellationToken cancellationToken)
+    public async Task<Result<FloodEvent?>> Create(FloodEvent floodEvent, string eventBaseUrl, CancellationToken cancellationToken)
     {
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
 
@@ -83,26 +87,70 @@ public class FloodEventRepository(
             var linkedFloodReports = await GetLinkedFloodReportReferences(linkedSavedSearch, cancellationToken);
 
             // Send a message to trigger the FloodEventCreated message
-            var outMessage = new FloodEventCreated(
-            linkedSavedSearch.Reference,
-            linkedSavedSearch.SearchTitle,
-            floodEvent.RecordStatus,
-            floodEvent.FloodStatus,
-            floodEvent.InvestigationStatus,
-            linkedSavedSearch.ResultsFrom.Value,
-            linkedSavedSearch.ResultsTo.Value,
-            [.. linkedSavedSearch.FloodSources],
-            [.. linkedSavedSearch.LimitByOrganisation],
-            [.. linkedSavedSearch.LimitByStatus],
-            linkedFloodReports
+            var floodEventCreateMessageData = new FloodEventCreated(
+                linkedSavedSearch.Reference,
+                linkedSavedSearch.SearchTitle,
+                floodEvent.RecordStatus,
+                floodEvent.FloodStatus,
+                floodEvent.InvestigationStatus,
+                linkedSavedSearch.ResultsFrom.Value,
+                linkedSavedSearch.ResultsTo.Value,
+                [.. linkedSavedSearch.FloodSources],
+                [.. linkedSavedSearch.LimitByOrganisation],
+                [.. linkedSavedSearch.LimitByStatus],
+                linkedFloodReports
             );
-            OutboxMessage outboxMessage = new()
+            OutboxMessage floodEventCreatedMessage = new()
             {
                 MessageType = nameof(FloodEventCreated),
-                Message = JsonSerializer.Serialize(outMessage, _jsonOptions),
+                Message = JsonSerializer.Serialize(floodEventCreateMessageData, _jsonOptions),
                 Status = MessageStatus.Pending,
             };
-            context.OutboxMessages.Add(outboxMessage);
+            context.OutboxMessages.Add(floodEventCreatedMessage);
+
+            var eventUrl = $"{eventBaseUrl}/{linkedSavedSearch.Reference}";
+            //send message to notify the creator of the flood event that it has been created
+            NewFloodEventYoursNotification floodEventNotificationSelfMessageData = new()
+            {
+                DisplayName = linkedSavedSearch.SearchTitle,
+                FromDevelopment = environment.IsDevelopment(),
+                EmailAddress = "email",
+                EventReference = linkedSavedSearch.Reference,
+                EventTitle = linkedSavedSearch.SearchTitle,
+                EventUrl = new Uri(eventUrl),
+            };
+            GovNotifyMessage floodEventNotifySelfMessage = new()
+            {
+                MessageType = nameof(NewFloodEventYoursNotification),
+                Message = JsonSerializer.Serialize(floodEventNotificationSelfMessageData, _jsonOptions),
+                Status = MessageStatus.Pending,
+            };
+            context.GovNotifyMessages.Add(floodEventNotifySelfMessage);
+
+            //send message to notify the team that a new flood report has been created
+
+            var allEmails = await commonRepository.GetAllEmails(cancellationToken);
+            foreach (var emailTeam in allEmails)
+            {
+                NewFloodEventTeamNotification message = new()
+                {
+                    EventStatus = floodEvent.FloodStatus.ToString(),
+                    FromDevelopment = environment.IsDevelopment(),
+                    EmailAddress = emailTeam.Email,
+                    EventReference = linkedSavedSearch.Reference,
+                    EventTitle = linkedSavedSearch.SearchTitle,
+                    EventUrl = eventUrl,
+                };
+                GovNotifyMessage govNotifyMessage = new()
+                {
+                    MessageType = nameof(NewFloodEventTeamNotification),
+                    Message = JsonSerializer.Serialize(message, _jsonOptions),
+                    Status = MessageStatus.Pending,
+                };
+
+                context.GovNotifyMessages.Add(govNotifyMessage);
+            }
+
             await context.SaveChangesAsync(cancellationToken);
 
             if (floodEvent.InvestigationStatus == Section19StatusIds.Section19Required)
