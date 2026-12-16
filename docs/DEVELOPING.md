@@ -45,6 +45,11 @@ To run Flood Online Reporting Tool - Risk Management with minimal modification, 
     Update-Database -Project Database -StartupProject FloodOnlineReportingTool.RiskManagement
     ```
 
+    To create the initial migration script, run:
+    ```shell
+    dotnet ef migrations script --project "Database" --startup-project "FloodOnlineReportingTool.RiskManagement" --idempotent --output artifacts/database-setup-script.sql
+    ```
+
 ## Update standards module
 
 To update the standards module, navigate to the `FloodOnlineReportingTool.RiskManagement` solution folder and run:
