@@ -21,10 +21,6 @@ public sealed class NotifyWorker(
     private const int BatchSize = 10;
     private readonly JsonSerializerOptions _jsonOptions = JsonSerializerOptions.Web;
 
-    private const string _source = "FloodOnlineReportingTool.RiskManagement";
-    private readonly string _environment = hostEnvironment.EnvironmentName;
-    private static readonly string _machineName = Environment.MachineName;
-
     protected override async Task ExecuteAsync(CancellationToken cancellationToken)
     {
         logger.LogInformation("Notify worker has started...");
