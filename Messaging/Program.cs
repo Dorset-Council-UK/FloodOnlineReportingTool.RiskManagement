@@ -11,8 +11,10 @@ var builder = Host.CreateApplicationBuilder(args);
 
 builder.AddKeyVaults();
 
+builder.Services.AddMemoryCache();
 builder.Services
-    .AddScoped<IActionLogRepository, ActionLogRepository>();
+    .AddScoped<IActionLogRepository, ActionLogRepository>()
+    .AddScoped<ICommonRepository, CommonRepository>();
 
 // Consumers
 builder.Services

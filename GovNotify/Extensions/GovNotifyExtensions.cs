@@ -17,22 +17,25 @@ public static class GovNotifyExtensions
     {
         public IHostApplicationBuilder AddGovNotify()
         {
-            var section = builder.Configuration.GetSection(GovNotifyOptions.SectionName)
-                ?? throw new GovNotifyConfigurationException($"Missing Gov Notify configuration section {GovNotifyOptions.SectionName}");
+            var section = builder.Configuration.GetSection(GovNotifyOptions.SectionName);
+            if (!section.Exists())
+            {
+                throw new GovNotifyConfigurationException($"Missing Gov Notify configuration section `{GovNotifyOptions.SectionName}`");
+            }
 
             builder.Services.Configure<GovNotifyOptions>(section);
 
             var govNotifyOptions = section.Get<GovNotifyOptions>()
-                ?? throw new GovNotifyConfigurationException($"Missing Gov Notify options for {GovNotifyOptions.SectionName}");
+                ?? throw new GovNotifyConfigurationException($"Missing Gov Notify options for `{GovNotifyOptions.SectionName}` section");
 
             if (string.IsNullOrWhiteSpace(govNotifyOptions.ApiKey))
             {
-                throw new GovNotifyConfigurationException($"Missing Gov Notify API key for {GovNotifyOptions.SectionName}");
+                throw new GovNotifyConfigurationException($"Missing Gov Notify `ApiKey` for `{GovNotifyOptions.SectionName}` section");
             }
 
             if (govNotifyOptions.Templates is null)
             {
-                throw new GovNotifyConfigurationException($"Missing Gov Notify templates for {GovNotifyOptions.SectionName}");
+                throw new GovNotifyConfigurationException($"Missing Gov Notify `Templates` for `{GovNotifyOptions.SectionName}` section");
             }
 
             builder.Services
