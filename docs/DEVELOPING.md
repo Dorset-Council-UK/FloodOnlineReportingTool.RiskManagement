@@ -103,6 +103,8 @@ Example Messaging project secrets file:
   },
   "Messaging:TopicSuffix": "-name",
   "Inbox:SubscriptionName": "subscription-name",
+  "BaseUrl": "https://your-host/",
+  "PathBase": "floodriskmanagement",
   "GovNotify": {
     "ApiKey": "YourGovNotifyAPIKey",
     "Templates": {
