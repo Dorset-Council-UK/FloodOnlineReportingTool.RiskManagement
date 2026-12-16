@@ -58,10 +58,11 @@ public sealed class GovNotifyClient(
 
         Dictionary<string, dynamic> personalisation = new(StringComparer.CurrentCulture)
         {
-            { "event_reference", message.EventReference },
             { "from_development", message.FromDevelopment },
+            { "event_reference", message.EventReference },
             { "display_name", message.DisplayName },
-            { "event_url", message.EventUrl },
+            { "event_title", message.EventTitle },
+            { "event_url", message.EventUrl.AbsoluteUri },
         };
         return SendEmail(message.EmailAddress, templateId, personalisation);
     }
