@@ -24,7 +24,7 @@
             <GdsGridRow AdditionalCssClasses="govuk-!-margin-bottom-2">
                 <GdsGridColumn Width="GdsGridColumnWidth.TwoThirds" AdditionalCssClasses="print-main-column">
 
-                    @* TODO - add action buttons functionality once decided *@
+                    @* TODO - Add other action buttons functionality once decided *@
                     <div class="govuk-button-group">
                         @if (_canWrite && string.IsNullOrEmpty(ViewModel.MediaReference))
                         {
@@ -435,7 +435,8 @@
                     <GdsHeading Level="2" Size="GdsSize.Medium">Further details</GdsHeading>
                     <p><GdsLink Href="@($"event/propertysummary/{Reference}")">Affected properties</GdsLink></p>
                     <p><GdsLink Href="@($"event/attachments/{Reference}")">Attachments</GdsLink></p>
-                    <p><GdsLink Href="@($"event/comments/{Reference}")">Comments</GdsLink></p>
+                    @* TODO - uncomment comments link once functionality built *@
+                    @* <p><GdsLink Href="@($"event/comments/{Reference}")">Comments</GdsLink></p> *@
                     <hr class="govuk-section-break govuk-section-break--m" />
 
                     <GdsHeading Level="2" Size="GdsSize.Medium">Download the data</GdsHeading>
