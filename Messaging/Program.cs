@@ -20,10 +20,11 @@ builder.Services
 builder.Services
     .AddSingleton<IInboxConsumer, FloodReportCreatedConsumer>();
 
-builder.Services.AddHostedService<OutboxWorker>();
-builder.Services.AddHostedService<InboxWorker>();
-
 builder.AddGovNotify();
+
+builder.Services.AddHostedService<OutboxWorker>();
+builder.Services.AddHostedService<NotifyWorker>();
+builder.Services.AddHostedService<InboxWorker>();
 
 // add database
 string? databaseConnectionString = builder.Configuration.GetConnectionString("FloodReportingRiskManagement");
