@@ -12,8 +12,7 @@ namespace Messaging;
 
 public sealed class NotifyWorker(
     ILogger<NotifyWorker> logger,
-    IServiceProvider serviceProvider,
-    IHostEnvironment hostEnvironment
+    IServiceProvider serviceProvider
 ) : BackgroundService
 {
     public const string ActivitySourceName = "NotifyWorker";
