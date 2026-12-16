@@ -65,7 +65,6 @@ You must set up user secrets for development. Run the following command in the t
 Then add your configuration:
 
 - **ConnectionStrings**: Required for database access.
-- **GovNotify**: Used to configure the GovNotify service for sending notifications.
 
 Example secrets file:
 ```json
@@ -82,19 +81,14 @@ Example secrets file:
   },
   "ConnectionStrings": {
     "FloodReportingRiskManagement": "Host=localhost;Port=5432;Database=YourDatabaseName;Username=YourUserName;Password=YourPassword;SearchPath=fortriskmanagement,public"
-  },
-  "GovNotify": {
-    "ApiKey": "YourGovNotifyAPIKey",
-    "Templates": {
-      "NewFloodEventTeam": "TemplateID",
-      "NewFloodEventYours": "TemplateID",
-      "NewFloodReportTeam": "TemplateID"
-    }
   }
 }
 ```
 Then add your configuration for the Messaging project:
 
+- **ConnectionStrings**: Required for database and Azure Service Bus access.
+- **GovNotify**: Used to configure the GovNotify service for sending notifications.
+- 
 Example Messaging project secrets file:
 ```json
 {
@@ -103,7 +97,15 @@ Example Messaging project secrets file:
     "service-bus": "Endpoint=sb://your-namespace.servicebus.windows.net/;SharedAccessKeyName=your-shared-access-key-name;SharedAccessKey=your-shared-access-key"
   },
   "Messaging:TopicSuffix": "-name",
-  "Inbox:SubscriptionName": "subscription-name"
+  "Inbox:SubscriptionName": "subscription-name",
+  "GovNotify": {
+    "ApiKey": "YourGovNotifyAPIKey",
+    "Templates": {
+      "NewFloodEventTeam": "TemplateID",
+      "NewFloodEventYours": "TemplateID",
+      "NewFloodReportTeam": "TemplateID"
+    }
+  }
 }
 ```
 
