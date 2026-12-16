@@ -31,7 +31,7 @@ public interface IFloodEventRepository
     /// Create a flood event
     /// </summary>
     /// <returns>A result pattern with the new flood event, or a list of errors.</returns>
-    Task<Result<FloodEvent?>> Create(FloodEvent floodEvent, string eventUrl, CancellationToken cancellationToken);
+    Task<Result<FloodEvent?>> Create(FloodEvent floodEvent, string eventUrl, string createdByUserEmail, CancellationToken cancellationToken);
 
     /// <summary>
     /// Update the flood event using the ID

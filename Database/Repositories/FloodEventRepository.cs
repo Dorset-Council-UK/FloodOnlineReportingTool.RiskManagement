@@ -63,7 +63,7 @@ public class FloodEventRepository(
             .AnyAsync(fe => fe.Id == floodEventId, cancellationToken);
     }
 
-    public async Task<Result<FloodEvent?>> Create(FloodEvent floodEvent, string eventBaseUrl, CancellationToken cancellationToken)
+    public async Task<Result<FloodEvent?>> Create(FloodEvent floodEvent, string eventBaseUrl, string createdByUserEmail, CancellationToken cancellationToken)
     {
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
 
@@ -110,11 +110,12 @@ public class FloodEventRepository(
 
             var eventUrl = $"{eventBaseUrl}/{linkedSavedSearch.Reference}";
             //send message to notify the creator of the flood event that it has been created
+            
             NewFloodEventYoursNotification floodEventNotificationSelfMessageData = new()
             {
                 DisplayName = linkedSavedSearch.SearchTitle,
                 FromDevelopment = environment.IsDevelopment(),
-                EmailAddress = "email",
+                EmailAddress = createdByUserEmail,
                 EventReference = linkedSavedSearch.Reference,
                 EventTitle = linkedSavedSearch.SearchTitle,
                 EventUrl = new Uri(eventUrl),
