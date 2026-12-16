@@ -93,7 +93,7 @@ Then add your configuration for the Messaging project:
 
 - **ConnectionStrings**: Required for database and Azure Service Bus access.
 - **GovNotify**: Used to configure the GovNotify service for sending notifications.
-- 
+
 Example Messaging project secrets file:
 ```json
 {
