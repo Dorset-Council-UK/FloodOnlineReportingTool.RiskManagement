@@ -32,6 +32,7 @@ public class RiskManagementDbContext(DbContextOptions<RiskManagementDbContext> o
     public virtual DbSet<FailedImport> FailedImports { get; set; }
 
     public virtual DbSet<OutboxMessage> OutboxMessages { get; set; }
+    public virtual DbSet<GovNotifyMessage> GovNotifyMessages { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

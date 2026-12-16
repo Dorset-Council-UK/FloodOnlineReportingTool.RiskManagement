@@ -3,21 +3,28 @@ using FloodOnlineReportingTool.Database.DbContexts;
 using FloodOnlineReportingTool.Database.Repositories;
 using Messaging;
 using Messaging.Consumers;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Azure;
 
 var builder = Host.CreateApplicationBuilder(args);
 
 builder.AddKeyVaults();
+builder.AddMessaingOptions();
 
+builder.Services.AddMemoryCache();
 builder.Services
-    .AddScoped<IActionLogRepository, ActionLogRepository>();
+    .AddScoped<IActionLogRepository, ActionLogRepository>()
+    .AddScoped<ICommonRepository, CommonRepository>();
 
 // Consumers
 builder.Services
     .AddSingleton<IInboxConsumer, FloodReportCreatedConsumer>();
 
+builder.AddGovNotify();
+
 builder.Services.AddHostedService<OutboxWorker>();
+builder.Services.AddHostedService<NotifyWorker>();
 builder.Services.AddHostedService<InboxWorker>();
 
 // add database

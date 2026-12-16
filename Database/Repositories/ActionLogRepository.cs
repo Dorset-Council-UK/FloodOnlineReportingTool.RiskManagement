@@ -2,15 +2,25 @@
 using FloodOnlineReportingTool.Contracts.Shared.Search;
 using FloodOnlineReportingTool.Database.DbContexts;
 using FloodOnlineReportingTool.Database.Models.Actions;
+using FloodOnlineReportingTool.Database.Models.Messaging;
 using FloodOnlineReportingTool.Database.Models.ResultModels;
+using FloodOnlineReportingTool.GovNotify.Models;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Hosting;
 using NetTopologySuite.Geometries;
+using System.Text.Json;
 
 namespace FloodOnlineReportingTool.Database.Repositories;
 
-public class ActionLogRepository(IDbContextFactory<RiskManagementDbContext> contextFactory) : IActionLogRepository
+public class ActionLogRepository(
+    IDbContextFactory<RiskManagementDbContext> contextFactory,
+    ICommonRepository commonRepository,
+    IHostEnvironment environment
+) : IActionLogRepository
 {
-    public async Task<Result<ActionLog>> CreateActionLog(FloodReportCreated incomingAction, CancellationToken ct)
+    private readonly JsonSerializerOptions _jsonOptions = JsonSerializerOptions.Web;
+
+    public async Task<Result<ActionLog>> CreateActionLog(FloodReportCreated incomingAction, string recordUrl, CancellationToken ct)
     {
         await using var context = await contextFactory.CreateDbContextAsync(ct);
 
@@ -30,8 +40,28 @@ public class ActionLogRepository(IDbContextFactory<RiskManagementDbContext> cont
             ActionId = actionDefinition.Id,
             Action = actionDefinition,
         };
-
         context.ActionLogs.Add(newAction);
+
+        var allEmails = await commonRepository.GetAllEmails(ct);
+        foreach (var emailTeam in allEmails)
+        {
+            NewFloodReportTeamNotification message = new()
+            {
+                FromDevelopment = environment.IsDevelopment(),
+                EmailAddress = emailTeam.Email,
+                RecordReference = incomingAction.Reference,
+                RecordUrl = recordUrl,
+            };
+            GovNotifyMessage govNotifyMessage = new()
+            {
+                MessageType = nameof(NewFloodReportTeamNotification),
+                Message = JsonSerializer.Serialize(message, _jsonOptions),
+                Status = MessageStatus.Pending,
+            };
+
+            context.GovNotifyMessages.Add(govNotifyMessage);
+        }
+
         await context.SaveChangesAsync(ct);
 
         return Result<ActionLog>.Success(newAction);

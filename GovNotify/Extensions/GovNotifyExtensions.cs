@@ -1,28 +1,48 @@
-﻿using FloodOnlineReportingTool.RiskManagement.Options;
-using FloodOnlineReportingTool.RiskManagement.Services;
+﻿using FloodOnlineReportingTool.GovNotify.Exceptions;
+using FloodOnlineReportingTool.GovNotify.Options;
+using FloodOnlineReportingTool.GovNotify.Services;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Notify.Client;
 using Notify.Interfaces;
 
 namespace Microsoft.AspNetCore.Builder;
 
-internal static class GovNotifyExtensions
+public static class GovNotifyExtensions
 {
     private const string GovNotifyClientName = "GovNotifyClient";
 
     extension(IHostApplicationBuilder builder)
     {
-        internal IHostApplicationBuilder AddGovNotify()
+        public IHostApplicationBuilder AddGovNotify()
         {
-            var section = builder.Configuration.GetRequiredSection(GovNotifyOptions.SectionName);
+            var section = builder.Configuration.GetSection(GovNotifyOptions.SectionName);
+            if (!section.Exists())
+            {
+                throw new GovNotifyConfigurationException($"Missing Gov Notify configuration section `{GovNotifyOptions.SectionName}`");
+            }
+
             builder.Services.Configure<GovNotifyOptions>(section);
+
             var govNotifyOptions = section.Get<GovNotifyOptions>()
-                ?? throw new InvalidOperationException($"Missing Gov Notify options for {GovNotifyOptions.SectionName}");
+                ?? throw new GovNotifyConfigurationException($"Missing Gov Notify options for `{GovNotifyOptions.SectionName}` section");
+
+            if (string.IsNullOrWhiteSpace(govNotifyOptions.ApiKey))
+            {
+                throw new GovNotifyConfigurationException($"Missing Gov Notify `ApiKey` for `{GovNotifyOptions.SectionName}` section");
+            }
+
+            if (govNotifyOptions.Templates is null)
+            {
+                throw new GovNotifyConfigurationException($"Missing Gov Notify `Templates` for `{GovNotifyOptions.SectionName}` section");
+            }
 
             builder.Services
                 .AddGovNotifyHttpClient()
                 .AddGovNotifyHttpClientWrapper()
                 .AddGovNotifyNotificationClient(govNotifyOptions.ApiKey)
-                .AddScoped<IGovNotifyEmailSender, GovNotifyEmailSender>();
+                .AddScoped<IGovNotifyClient, GovNotifyClient>();
 
             return builder;
         }
