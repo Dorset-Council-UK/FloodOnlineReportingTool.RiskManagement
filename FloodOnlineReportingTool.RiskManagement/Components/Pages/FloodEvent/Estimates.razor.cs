@@ -237,7 +237,7 @@ public partial class Estimates(
         }
         else
         {
-            var eventBaseUrl = navigationManager.BaseUri.TrimEnd('/') + EventPages.View.Url;
+            var eventBaseUrl = navigationManager.BaseUri.TrimEnd('/') + "/" + EventPages.View.Url;
             var createdByUserEmail = authState.User.Email;
             var createdByUserName = authState.User.DisplayName;
             var createResult = await floodEventRepository.Create(newFloodEvent, eventBaseUrl, createdByUserEmail, createdByUserName, _cts.Token);
