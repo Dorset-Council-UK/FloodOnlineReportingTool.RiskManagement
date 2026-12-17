@@ -239,7 +239,8 @@ public partial class Estimates(
         {
             var eventBaseUrl = navigationManager.BaseUri.TrimEnd('/') + EventPages.View.Url;
             var createdByUserEmail = authState.User.Email;
-            var createResult = await floodEventRepository.Create(newFloodEvent, eventBaseUrl, createdByUserEmail, _cts.Token);
+            var createdByUserName = authState.User.DisplayName;
+            var createResult = await floodEventRepository.Create(newFloodEvent, eventBaseUrl, createdByUserEmail, createdByUserName, _cts.Token);
             if (!createResult.IsSuccess)
             {
                 foreach (var error in createResult.Errors)
