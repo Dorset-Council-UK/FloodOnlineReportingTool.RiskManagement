@@ -135,11 +135,13 @@ public class FloodEventRepository(
             //send message to notify the team that a new flood report has been created
 
             var allEmails = await commonRepository.GetAllEmails(cancellationToken);
+            var floodStatuses = await commonRepository.GetFloodStatuses(cancellationToken);
+            var floodStatusText = floodStatuses.FirstOrDefault(s => s.Id == floodEvent.FloodStatus)?.Text ?? string.Empty;
             foreach (var emailTeam in allEmails)
             {
                 NewFloodEventTeamNotification message = new()
                 {
-                    EventStatus = floodEvent.FloodStatus.ToString(),
+                    EventStatus = floodStatusText,
                     FromDevelopment = environment.IsDevelopment(),
                     EmailAddress = emailTeam.Email,
                     EventReference = linkedSavedSearch.Reference,
