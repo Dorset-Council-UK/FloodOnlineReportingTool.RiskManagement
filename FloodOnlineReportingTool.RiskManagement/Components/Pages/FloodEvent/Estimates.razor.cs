@@ -158,6 +158,22 @@ public partial class Estimates(
 
     private async Task OnValidSubmit()
     {
+        AuthenticationState? authState;
+        if (AuthenticationState is null)
+        {
+            logger.LogWarning("Attempt to save flood event details without authentication");
+            return;
+        }
+        else
+        {
+            authState = await AuthenticationState;
+            if (!authState.User.IsAuthenticated)
+            {
+                logger.LogWarning("Attempt to save flood event details without authentication");
+                return;
+            }
+        }
+
         floodEventState.SetEventEstimates(Model);
         var errorFieldIdentifier = EditContext.Field(nameof(Model.SearchReference));
 
@@ -221,7 +237,10 @@ public partial class Estimates(
         }
         else
         {
-            var createResult = await floodEventRepository.Create(newFloodEvent, _cts.Token);
+            var eventBaseUrl = navigationManager.BaseUri.TrimEnd('/') + "/" + EventPages.View.Url;
+            var createdByUserEmail = authState.User.Email;
+            var createdByUserName = authState.User.DisplayName;
+            var createResult = await floodEventRepository.Create(newFloodEvent, eventBaseUrl, createdByUserEmail, createdByUserName, _cts.Token);
             if (!createResult.IsSuccess)
             {
                 foreach (var error in createResult.Errors)
