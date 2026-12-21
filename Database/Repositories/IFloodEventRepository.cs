@@ -1,4 +1,5 @@
-﻿using FloodOnlineReportingTool.Database.Models.FloodEvents;
+﻿using FloodOnlineReportingTool.Contracts.Shared;
+using FloodOnlineReportingTool.Database.Models.FloodEvents;
 using FloodOnlineReportingTool.Database.Models.Lookups;
 using FloodOnlineReportingTool.Database.Models.ResultModels;
 using FloodOnlineReportingTool.Database.Models.SavedSearches;
@@ -35,19 +36,20 @@ public interface IFloodEventRepository
                                      string eventUrl,
                                      string createdByUserEmail,
                                      string createdByUserName,
+                                     Customer customer,
                                      CancellationToken cancellationToken);
 
     /// <summary>
     /// Update the flood event using the ID
     /// </summary>
     /// <returns>A result pattern with the updated flood event, or a list of errors.</returns>
-    Task<Result<FloodEvent?>> Update(Guid floodEventId, FloodEvent floodEvent, CancellationToken cancellationToken);
+    Task<Result<FloodEvent?>> Update(Guid floodEventId, FloodEvent floodEvent, Customer customer, CancellationToken cancellationToken);
 
-    Task<bool> UpdateRecordStatus(Guid floodEventId, Guid Status, CancellationToken cancellationToken);
+    Task<bool> UpdateRecordStatus(Guid floodEventId, Guid Status, Customer customer, CancellationToken cancellationToken);
 
-    Task<bool> UpdateFloodStatus(Guid floodEventId, Guid Status, CancellationToken cancellationToken);
+    Task<bool> UpdateFloodStatus(Guid floodEventId, Guid Status, Customer customer, CancellationToken cancellationToken);
 
-    Task<bool> UpdateInvestigationStatus(Guid floodEventId, Guid Status, CancellationToken cancellationToken);
+    Task<bool> UpdateInvestigationStatus(Guid floodEventId, Guid Status, Customer customer, CancellationToken cancellationToken);
 
     Task<IList<EventStatus>> GetEventStatuses(CancellationToken cancellationToken);
 

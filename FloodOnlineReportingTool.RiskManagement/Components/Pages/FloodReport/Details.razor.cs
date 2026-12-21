@@ -5,12 +5,14 @@ using FloodOnlineReportingTool.RiskManagement.Extensions;
 using FloodOnlineReportingTool.RiskManagement.Models.Event;
 using FloodOnlineReportingTool.RiskManagement.Models.Order;
 using FloodOnlineReportingTool.RiskManagement.Models.Report;
+using FloodOnlineReportingTool.RiskManagement.Options;
 using FloodOnlineReportingTool.RiskManagement.Services;
 using GdsBlazorComponents;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Forms;
+using Microsoft.Extensions.Options;
 using Microsoft.Identity.Web;
 using Microsoft.JSInterop;
 using NetTopologySuite.Geometries;
@@ -30,7 +32,9 @@ public partial class Details(
     NavigationManager navigationManager,
     IJSRuntime js,
     MicrosoftIdentityConsentAndConditionalAccessHandler consentHandler,
-    IAuthorizationService authorizationService)
+    IAuthorizationService authorizationService,
+    IOptions<RiskManagementOptions> options
+)
 {
     private IReadOnlyCollection<GdsBreadcrumb> Breadcrumbs { get; set; } = [];
 
@@ -136,6 +140,7 @@ public partial class Details(
 
         await floodReportRepository.TriggerInvestigation(Reference,
             ViewModel?.RecordStatusId,
+            options.Value.Customer,
             _cts.Token);
 
         // Refresh the page to show the updated status and disable the button.

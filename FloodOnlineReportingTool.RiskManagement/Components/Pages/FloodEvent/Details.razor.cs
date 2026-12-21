@@ -1,16 +1,18 @@
-using FloodOnlineReportingTool.RiskManagement.Authorization;
 using FloodOnlineReportingTool.Database.Models.Enums;
 using FloodOnlineReportingTool.Database.Models.Lookups;
 using FloodOnlineReportingTool.Database.Models.SavedSearches;
 using FloodOnlineReportingTool.Database.Repositories;
+using FloodOnlineReportingTool.RiskManagement.Authorization;
 using FloodOnlineReportingTool.RiskManagement.Models.Event;
 using FloodOnlineReportingTool.RiskManagement.Models.Order;
+using FloodOnlineReportingTool.RiskManagement.Options;
 using FloodOnlineReportingTool.RiskManagement.Services.SavedStates;
 using GdsBlazorComponents;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Forms;
+using Microsoft.Extensions.Options;
 using System.Globalization;
 using System.Security.Claims;
 
@@ -23,7 +25,8 @@ public partial class Details(
     IFloodEventRepository floodEventRepository,
     IFloodEventState floodEventState,
     ISavedSearchRepository savedSearchRepository,
-    IAuthorizationService authorizationService
+    IAuthorizationService authorizationService,
+    IOptions<RiskManagementOptions> options
 ) : IAsyncDisposable
 {
     [Parameter]
@@ -203,7 +206,7 @@ public partial class Details(
         if (savedSearch.FloodEventId is Guid floodEventId)
         {
             var updatedFloodEvent = newFloodEvent with { Id = floodEventId };
-            var updateResult = await floodEventRepository.Update(floodEventId, updatedFloodEvent, _cts.Token);
+            var updateResult = await floodEventRepository.Update(floodEventId, updatedFloodEvent, options.Value.Customer, _cts.Token);
             if (!updateResult.IsSuccess)
             {
                 foreach (var error in updateResult.Errors)
@@ -226,7 +229,7 @@ public partial class Details(
             var eventBaseUrl = navigationManager.BaseUri.TrimEnd('/') + "/" + EventPages.View.Url;
             var createdByUserEmail = authState.User.Email;
             var createdByUserName = authState.User.DisplayName;
-            var createResult = await floodEventRepository.Create(newFloodEvent, eventBaseUrl, createdByUserEmail, createdByUserName, _cts.Token);
+            var createResult = await floodEventRepository.Create(newFloodEvent, eventBaseUrl, createdByUserEmail, createdByUserName, options.Value.Customer, _cts.Token);
             if (!createResult.IsSuccess)
             {
                 foreach (var error in createResult.Errors)
