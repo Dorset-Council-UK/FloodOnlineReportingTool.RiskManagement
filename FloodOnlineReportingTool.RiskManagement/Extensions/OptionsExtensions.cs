@@ -81,4 +81,17 @@ internal static class OptionsExtensions
 
         return proxyOptions;
     }
+
+    public static T AddOptions_Required<T>(
+        this IHostApplicationBuilder builder,
+        string sectionName
+    )
+        where T : class
+    {
+        var section = builder.Configuration.GetRequiredSection(sectionName);
+        builder.Services.Configure<T>(section);
+        var options = section.Get<T>()
+            ?? throw new InvalidOperationException($"Configuration section '{sectionName}' is not properly defined.");
+        return options;
+    }
 }

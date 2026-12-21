@@ -116,6 +116,10 @@ Example Messaging project secrets file:
 }
 ```
 
+## Other customisations
+
+The footer is customizable through the `Branding` section in the web application's configuration. Set `LogoUrl` to an absolute URL to use an externally hosted logo, or to an asset path such as `images/footer-x2.webp` to use a local static asset. `LogoHref` controls the logo link destination, and `OrganisationName` is used in the footer.
+
 ## Further Help
 
 For further help, please reach out to the maintainers or consult the documentation. 

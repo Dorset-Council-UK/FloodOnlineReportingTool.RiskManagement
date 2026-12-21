@@ -1,6 +1,7 @@
 using FloodOnlineReportingTool.Database.Repositories;
 using FloodOnlineReportingTool.Database.Services;
 using FloodOnlineReportingTool.RiskManagement.Components;
+using FloodOnlineReportingTool.RiskManagement.Options;
 using FloodOnlineReportingTool.RiskManagement.Services;
 using FloodOnlineReportingTool.RiskManagement.Services.SavedStates;
 using FluentValidation;
@@ -27,6 +28,8 @@ builder.Services.AddScoped<IFloodEventState, FloodEventState>();
 builder.Services.AddScoped<ISettingsService, SettingsService>();
 builder.Services.AddScoped<IBlobStorageService, BlobStorageService>();
 builder.Services.AddScoped<IMediaItemRepository, MediaItemRepository>();
+
+builder.AddOptions_Required<BrandingOptions>(BrandingOptions.SectionName);
 
 // Add Blazor services
 builder.Services
