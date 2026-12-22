@@ -14,7 +14,7 @@ public class FloodReportRepository(
 {
     private readonly JsonSerializerOptions _jsonOptions = JsonSerializerOptions.Web;
 
-    public async Task<Result<FloodReportStatusUpdateRequested>> TriggerInvestigation(string reference, Guid? currentRecordStatusID, CancellationToken cancellationToken)
+    public async Task<Result<FloodReportStatusUpdateRequested>> TriggerInvestigation(string reference, Guid? currentRecordStatusID, Customer customer, CancellationToken cancellationToken)
     {
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
 
@@ -22,7 +22,8 @@ public class FloodReportRepository(
             currentRecordStatusID ?? RecordStatusIds.Error,
             RecordStatusIds.ActionNeeded,
             DateTimeOffset.UtcNow,
-            string.Empty);
+            string.Empty,
+            customer);
         OutboxMessage outboxMessage = new()
         {
             MessageType = nameof(FloodReportStatusUpdateRequested),

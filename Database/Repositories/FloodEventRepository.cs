@@ -67,6 +67,7 @@ public class FloodEventRepository(
                                                   string eventBaseUrl,
                                                   string createdByUserEmail,
                                                   string createdByUserName,
+                                                  Customer customer,
                                                   CancellationToken cancellationToken)
     {
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
@@ -102,7 +103,8 @@ public class FloodEventRepository(
                 [.. linkedSavedSearch.FloodSources],
                 [.. linkedSavedSearch.LimitByOrganisation],
                 [.. linkedSavedSearch.LimitByStatus],
-                linkedFloodReports
+                linkedFloodReports,
+                customer
             );
             OutboxMessage floodEventCreatedMessage = new()
             {
@@ -163,7 +165,7 @@ public class FloodEventRepository(
             if (floodEvent.InvestigationStatus == Section19StatusIds.Section19Required)
             {
                 // Trigger an investigation request if not already done.
-                var createEventLogResult = await eventLogRepository.CreateEventLogForFloodEvent(floodEvent.Id, Models.Enums.ActionEventTypes.TriggerInvestigation, cancellationToken);
+                var createEventLogResult = await eventLogRepository.CreateEventLogForFloodEvent(floodEvent.Id, Models.Enums.ActionEventTypes.TriggerInvestigation, customer, cancellationToken);
                 if (!createEventLogResult.IsSuccess)
                 {
                     return Result<FloodEvent?>.Failure(createEventLogResult.Errors);
@@ -178,7 +180,7 @@ public class FloodEventRepository(
         return Result<FloodEvent?>.Success(floodEvent);
     }
 
-    public async Task<Result<FloodEvent?>> Update(Guid floodEventId, FloodEvent floodEvent, CancellationToken cancellationToken)
+    public async Task<Result<FloodEvent?>> Update(Guid floodEventId, FloodEvent floodEvent, Customer customer, CancellationToken cancellationToken)
     {
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
 
@@ -245,7 +247,8 @@ public class FloodEventRepository(
                 [.. linkedSavedSearch.LimitByOrganisation],
                 [.. linkedSavedSearch.LimitByStatus],
                 linkedFloodReports,
-                null
+                null,
+                customer
              );
             OutboxMessage outboxMessage = new()
             {
@@ -261,6 +264,7 @@ public class FloodEventRepository(
                 var createEventLogResult = await eventLogRepository.CreateEventLogForFloodEvent(
                     floodEventId,
                     Models.Enums.ActionEventTypes.TriggerInvestigation,
+                    customer,
                     cancellationToken);
 
                 if (!createEventLogResult.IsSuccess)
@@ -278,37 +282,40 @@ public class FloodEventRepository(
         return Result<FloodEvent?>.Success(updatedFloodEvent);
     }
 
-    public async Task<bool> UpdateRecordStatus(Guid floodEventId, Guid status, CancellationToken cancellationToken)
+    public async Task<bool> UpdateRecordStatus(Guid floodEventId, Guid status, Customer customer, CancellationToken cancellationToken)
     {
         var result = await UpdateStatusAsync(
             floodEventId,
             status,
             floodEvent => floodEvent.RecordStatus,
             (floodEvent, newStatus) => floodEvent.RecordStatus = newStatus,
+            customer,
             cancellationToken);
 
         return result.IsSuccess;
     }
 
-    public async Task<bool> UpdateFloodStatus(Guid floodEventId, Guid status, CancellationToken cancellationToken)
+    public async Task<bool> UpdateFloodStatus(Guid floodEventId, Guid status, Customer customer, CancellationToken cancellationToken)
     {
         var result = await UpdateStatusAsync(
             floodEventId,
             status,
             floodEvent => floodEvent.FloodStatus,
             (floodEvent, newStatus) => floodEvent.FloodStatus = newStatus,
+            customer,
             cancellationToken);
 
         return result.IsSuccess;
     }
 
-    public async Task<bool> UpdateInvestigationStatus(Guid floodEventId, Guid status, CancellationToken cancellationToken)
+    public async Task<bool> UpdateInvestigationStatus(Guid floodEventId, Guid status, Customer customer, CancellationToken cancellationToken)
     {
         var result = await UpdateStatusAsync(
             floodEventId,
             status,
             floodEvent => floodEvent.InvestigationStatus,
             (floodEvent, newStatus) => floodEvent.InvestigationStatus = newStatus,
+            customer,
             cancellationToken);
 
         if (!result.IsSuccess || !result.StatusChanged)
@@ -321,6 +328,7 @@ public class FloodEventRepository(
             var createEventLogResult = await eventLogRepository.CreateEventLogForFloodEvent(
                 floodEventId,
                 Models.Enums.ActionEventTypes.TriggerInvestigation,
+                customer,
                 cancellationToken);
 
             if (!createEventLogResult.IsSuccess)
@@ -340,6 +348,7 @@ public class FloodEventRepository(
         Guid status,
         Func<FloodEvent, Guid> getCurrentStatus,
         Action<FloodEvent, Guid> setStatus,
+        Customer customer,
         CancellationToken cancellationToken)
     {
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
@@ -380,7 +389,9 @@ public class FloodEventRepository(
                 [.. linkedSavedSearch.LimitByOrganisation],
                 [.. linkedSavedSearch.LimitByStatus],
                 linkedFloodReports,
-                null);
+                null,
+                customer
+            );
 
             context.OutboxMessages.Add(new OutboxMessage
             {

@@ -1,4 +1,5 @@
 ﻿using FloodOnlineReportingTool.Contracts;
+using FloodOnlineReportingTool.Contracts.Shared;
 using FloodOnlineReportingTool.Database.DbContexts;
 using FloodOnlineReportingTool.Database.Models.Actions;
 using FloodOnlineReportingTool.Database.Models.Enums;
@@ -15,7 +16,7 @@ public class EventLogRepository(
 {
     private readonly JsonSerializerOptions _jsonOptions = JsonSerializerOptions.Web;
 
-    public async Task<Result<EventLog>> CreateEventLog(Guid savedSearchId, ActionEventTypes eventLogType, CancellationToken ct)
+    public async Task<Result<EventLog>> CreateEventLog(Guid savedSearchId, ActionEventTypes eventLogType, Customer customer, CancellationToken ct)
     {
         await using var context = await contextFactory.CreateDbContextAsync(ct);
 
@@ -32,10 +33,10 @@ public class EventLogRepository(
             return Result<EventLog>.Failure(["Saved search does not have a flood event associated with it"]);
         }
 
-        return await CreateEventLogForFloodEvent(savedSearch.FloodEventId.Value, eventLogType, ct);
+        return await CreateEventLogForFloodEvent(savedSearch.FloodEventId.Value, eventLogType, customer, ct);
     }
 
-    public async Task<Result<EventLog>> CreateEventLogForFloodEvent(Guid floodEventId, ActionEventTypes eventLogType, CancellationToken cancellationToken)
+    public async Task<Result<EventLog>> CreateEventLogForFloodEvent(Guid floodEventId, ActionEventTypes eventLogType, Customer customer, CancellationToken cancellationToken)
     {
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
 
@@ -68,7 +69,8 @@ public class EventLogRepository(
                 // Send a message to trigger the investigation
                 var outMessage = new FloodEventS19Triggered(
                     floodEvent.Reference,
-                    DateTimeOffset.UtcNow);
+                    DateTimeOffset.UtcNow,
+                    customer);
                 OutboxMessage outboxMessage = new()
                 {
                     MessageType = nameof(FloodEventS19Triggered),

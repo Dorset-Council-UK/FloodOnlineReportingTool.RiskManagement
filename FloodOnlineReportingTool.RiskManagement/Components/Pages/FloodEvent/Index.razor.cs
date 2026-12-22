@@ -8,11 +8,13 @@ using FloodOnlineReportingTool.RiskManagement.Models;
 using FloodOnlineReportingTool.RiskManagement.Models.Event;
 using FloodOnlineReportingTool.RiskManagement.Models.Order;
 using FloodOnlineReportingTool.RiskManagement.Models.Search;
+using FloodOnlineReportingTool.RiskManagement.Options;
 using FloodOnlineReportingTool.RiskManagement.Services;
 using GdsBlazorComponents;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.Extensions.Options;
 using Microsoft.Identity.Web;
 using Microsoft.JSInterop;
 using QRCoder;
@@ -30,7 +32,8 @@ public partial class Index(
     IReportStatusClient reportStatusClient,
     IAuthorizationService authorizationService,
     MicrosoftIdentityConsentAndConditionalAccessHandler consentHandler,
-    NavigationManager navigationManager
+    NavigationManager navigationManager,
+    IOptions<RiskManagementOptions> options
 )
 {
     [CascadingParameter]
@@ -241,7 +244,7 @@ public partial class Index(
             return;
         }
 
-        var updated = await floodEventRepository.UpdateRecordStatus(_recordId, ViewModel.RecordStatusGuid, _cts.Token);
+        var updated = await floodEventRepository.UpdateRecordStatus(_recordId, ViewModel.RecordStatusGuid, options.Value.Customer, _cts.Token);
         if (updated)
         {
             _isSavingRecordStatus = false;
@@ -265,7 +268,7 @@ public partial class Index(
             return;
         }
 
-        var updated = await floodEventRepository.UpdateFloodStatus(_recordId, ViewModel.FloodStatusGuid, _cts.Token);
+        var updated = await floodEventRepository.UpdateFloodStatus(_recordId, ViewModel.FloodStatusGuid, options.Value.Customer, _cts.Token);
         if (updated)
         {
             _isSavingFloodStatus = false;
@@ -292,6 +295,7 @@ public partial class Index(
         var updated = await floodEventRepository.UpdateInvestigationStatus(
             _recordId,
             ViewModel.InvestigationStatusGuid,
+            options.Value.Customer,
             _cts.Token);
 
         if (updated)
