@@ -76,4 +76,6 @@ app.MapRazorComponents<App>()
    .AddInteractiveServerRenderMode();
 app.MapAuthenticationEndpoints();
 
+app.Logger.LogInformation("Customer(s) {customer}", riskManagementOptions?.Customer.ToString() ?? "UNKNOWN");
+
 await app.RunAsync();
