@@ -10,7 +10,8 @@ using Microsoft.Extensions.Azure;
 var builder = Host.CreateApplicationBuilder(args);
 
 builder.AddKeyVaults();
-builder.AddMessaingOptions();
+builder.AddMessagingOptions();
+builder.AddRiskManagerOptions();
 
 builder.Services.AddMemoryCache();
 builder.Services

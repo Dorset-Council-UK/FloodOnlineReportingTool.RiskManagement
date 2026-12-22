@@ -1,3 +1,4 @@
+using FloodOnlineReportingTool.Contracts.Shared;
 using Messaging.Options;
 
 namespace Microsoft.Extensions.Hosting;
@@ -6,7 +7,7 @@ internal static class MessagingExtensions
 {
     extension(IHostApplicationBuilder builder)
     {
-        internal IHostApplicationBuilder AddMessaingOptions()
+        internal IHostApplicationBuilder AddMessagingOptions()
         {
             builder.Services.AddOptions<MessagingOptions>()
                 .Configure(options =>
@@ -20,6 +21,19 @@ internal static class MessagingExtensions
                 .Validate(options => Uri.TryCreate(options.BaseUrl, UriKind.Absolute, out _), "'BaseUrl' must be an absolute URL.")
                 .ValidateOnStart();
 
+            return builder;
+        }
+
+        internal IHostApplicationBuilder AddRiskManagerOptions()
+        {
+            builder.Services.AddOptions<RiskManagementOptions>()
+                .Configure(options =>
+                {
+                    var section = builder.Configuration.GetRequiredSection(RiskManagementOptions.SectionName);
+                    section.Bind(options);
+                })
+                .Validate(options => Enum.IsDefined(typeof(Customer), options.Customer), "'RiskManagement:Customer' must be a valid Customer enum value.")
+                .ValidateOnStart();
             return builder;
         }
     }
