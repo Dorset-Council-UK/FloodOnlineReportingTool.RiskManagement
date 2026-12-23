@@ -43,13 +43,17 @@ public partial class Index(
     private ICollection<EventStatus> _eventStatuses = [];
     private ICollection<InvestigationStatus> _investigationStatuses = [];
 
-    // Static reverse lookup: OrganisationIds Guid → display name.
-    // This avoids an extra DB call since organisation names are defined as constants in the contracts.
     private static readonly IReadOnlyDictionary<Guid, string> _organisationNames = new Dictionary<Guid, string>
     {
         [OrganisationIds.Dorset] = "Dorset Council",
-        [OrganisationIds.Wessex] = "Wessex Water",
-        [OrganisationIds.DevonCornwall] = "Devon & Cornwall",
+        [OrganisationIds.BournemouthChristchurchPoole] = "BCP Council",
+        [OrganisationIds.SouthGloucestershire] = "South Gloucestershire Council",
+        [OrganisationIds.Gloucestershire] = "Gloucestershire County Council",
+        [OrganisationIds.Wessex] = "Environment Agency (Wessex)",
+        [OrganisationIds.WestMidlands] = "Environment Agency (West Midlands)",
+        [OrganisationIds.ThamesArea] = "Environment Agency (Thames Area)",
+        [OrganisationIds.DevonCornwall] = "Environment Agency (Devon & Cornwall)",
+        [OrganisationIds.SolentAndSouthDowns] = "Environment Agency (Solent and South Downs)",
     };
     private IReadOnlyCollection<GdsBreadcrumb> Breadcrumbs { get; set; } = [];
     [Parameter]
@@ -148,12 +152,8 @@ public partial class Index(
                     .Where(name => !string.IsNullOrEmpty(name))
                     .ToList();
 
-                // Resolve organisation names from the SavedSearch.LimitByOrganisation Guids using the
-                // static reverse lookup of OrganisationIds constants.
                 var responsibleOrganisationNames = (floodEvent.SavedSearch.LimitByOrganisation ?? [])
-                    .Select(id => _organisationNames.TryGetValue(id, out var name) ? name : null)
-                    .Where(name => name is not null)
-                    .Select(name => name!)
+                    .Select(id => GetOrganisationName(id, logger))
                     .ToList();
 
                 ViewModel = new EventOverviewViewModel
@@ -214,6 +214,17 @@ public partial class Index(
         {
             _isLoading = false;
         }
+    }
+
+    private static string GetOrganisationName(Guid id, ILogger logger)
+    {
+        if (_organisationNames.TryGetValue(id, out var name))
+        {
+            return name;
+        }
+
+        logger.LogWarning("No organisation name is configured for ID {OrganisationId}.", id);
+        return $"Unknown organisation ({id})";
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
